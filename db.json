@@ -1,0 +1,565 @@
+[
+    {
+        "model": "sessions.session",
+        "pk": "0i3zhubekka6zvgm63img0133lj2ny92",
+        "fields": {
+            "session_data": ".eJxVjDkOwjAUBe_iGlm28fYp6TmD9ReDAyiR4qRC3B0ipYD2zcx7qYLr0sra61wGUSdl1eF3I-RHHTcgdxxvk-ZpXOaB9KbonXZ9maQ-z7v7d9Cwt29t2PkYgGLwKKbma3aCkTGBhZQpGDApWkDOAQSoBp_YsyXrHCWpR_X-AM-mN4E:1vKZqU:KyYp3NeGeFZ7np94KJA7CnWGO4AubLIPLbDm58QX2Ko",
+            "expire_date": "2025-11-30T10:18:58.768Z"
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 1,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$OWqCzBUSHutOswaekIyYMH$cnAvAifRzYv8wEEPwhwtAIvC+YELbSXet7e03xWIIfM=",
+            "last_login": "2025-11-16T10:18:58.762Z",
+            "is_superuser": true,
+            "email": "admin@gmail.com",
+            "name": "Admin User",
+            "phone": "",
+            "avatar": "",
+            "is_admin": true,
+            "is_staff": true,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:14.557Z",
+            "balance": "579.17",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 2,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$uaogAiZ6APXfe7MULcv95H$z+Sr7AsX+MruhRQ/NF1On/FW/Me5cXmw78IX3K3R7t0=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member1@example.com",
+            "name": "John Doe",
+            "phone": "+91 98765 43210",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:33.478Z",
+            "balance": "300.60",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 3,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$luUhIsS6wLvgCDU7BrlhCN$Tgj8CiEmZPpnVDoN4qjFi30b3JkZ2Xd7zBgOWhw+6mc=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member2@example.com",
+            "name": "Jane Smith",
+            "phone": "+91 98765 43211",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:36.232Z",
+            "balance": "-349.40",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 4,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$nBS41hFFQgEfdGI1KfdRVZ$Mi26zEgk16BJkaL4CepTnVwFRrphD9EDHN0dW9UIK3A=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member3@example.com",
+            "name": "Bob Johnson",
+            "phone": "+91 98765 43212",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:38.537Z",
+            "balance": "-216.07",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 5,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$HUfESR3LSOe1NxYJff6nPN$pyrnJ4fMNBf1zSlN8iCfuoGs9gv3nd1/KkAdQYAp7BE=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member4@example.com",
+            "name": "Alice Williams",
+            "phone": "+91 98765 43213",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:40.788Z",
+            "balance": "-28.57",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 6,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$9wm08wgYibHfDVq3QWFD3K$zVvW4DFDVlDLVqKJY9S2JLDQL6eo4G+ts30oItJ41bA=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member5@example.com",
+            "name": "Charlie Brown",
+            "phone": "+91 98765 43214",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:43.050Z",
+            "balance": "-28.57",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 7,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$tFeUARDAiKKt1hAAArlKq9$vtUvLZ7tV3z6ZZzbT0MZrLDSDCaFlQ3PnTypoMhYiC0=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member6@example.com",
+            "name": "Diana Prince",
+            "phone": "+91 98765 43215",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:45.153Z",
+            "balance": "-28.57",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 8,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$Co79sxu355C55CSwXbyACj$6H2Rug5wWxl/dtVY/5rsM14teTO6NwqjUYpWtHDn7vQ=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member7@example.com",
+            "name": "Eve Adams",
+            "phone": "+91 98765 43216",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:47.488Z",
+            "balance": "-28.57",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 9,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$B299EpTEUYHUXqFItWcJOJ$JmgVGJAOCR+MC6dEvW106Og26145tyzELHPDFQN3Yhk=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member8@example.com",
+            "name": "Frank Miller",
+            "phone": "+91 98765 43217",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:49.716Z",
+            "balance": "-28.57",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 10,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$G18nxkMOspYBt7tFLOFCDK$rxv9MZrqoHIPPeWiE4KGqs4O+YsZ4p2WL5qeYNsQHRc=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member9@example.com",
+            "name": "Grace Lee",
+            "phone": "+91 98765 43218",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:51.675Z",
+            "balance": "-28.57",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 11,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$HPJ3pevGoi5z5GTt7G6emY$YQymC33euwgLtXqma91UOkOLIv9VqNak+60pSEthbb4=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member10@example.com",
+            "name": "Henry Wilson",
+            "phone": "+91 98765 43219",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:53.665Z",
+            "balance": "-28.57",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 12,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$qICnc3oLMKTwy6nkLrLcT5$AWHwsn+GtE3r4lWwoEc5DffGVPnQ5uKNoJbNGSZv6rI=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member11@example.com",
+            "name": "Ivy Chen",
+            "phone": "+91 98765 43220",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:55.777Z",
+            "balance": "-28.57",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 13,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$aBESCRA6LeFXKnyUE40ycJ$kD2F92W54rL5eeUViIdWM9JvbCLPfAd4WwcorzUgZ9k=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member12@example.com",
+            "name": "Jack Taylor",
+            "phone": "+91 98765 43221",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:52:58.336Z",
+            "balance": "371.43",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 14,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$QZYvDWmglKbvjtXFEZlgKu$PWhrwZMLEQ0mBGvd/6HEKZGUo2dOBTAVdAuNebpnRCE=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member13@example.com",
+            "name": "Kate Martinez",
+            "phone": "+91 98765 43222",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:53:00.868Z",
+            "balance": "-28.57",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "accounts.user",
+        "pk": 15,
+        "fields": {
+            "password": "pbkdf2_sha256$600000$8oVodKjoXiHP1MOoNbi2Ku$iC3FrVzd6yJZsAUSF14R2GJCvojDzl9Mix78d/4dxHk=",
+            "last_login": null,
+            "is_superuser": false,
+            "email": "member14@example.com",
+            "name": "Leo Anderson",
+            "phone": "+91 98765 43223",
+            "avatar": "",
+            "is_admin": false,
+            "is_staff": false,
+            "is_active": true,
+            "date_joined": "2025-11-12T20:53:03.217Z",
+            "balance": "-28.57",
+            "groups": [],
+            "user_permissions": []
+        }
+    },
+    {
+        "model": "expenses.category",
+        "pk": 1,
+        "fields": {
+            "name": "Food",
+            "icon": "🍕",
+            "color": "#FF9800"
+        }
+    },
+    {
+        "model": "expenses.category",
+        "pk": 2,
+        "fields": {
+            "name": "Drinks",
+            "icon": "🍺",
+            "color": "#2196F3"
+        }
+    },
+    {
+        "model": "expenses.category",
+        "pk": 3,
+        "fields": {
+            "name": "Electricity",
+            "icon": "💡",
+            "color": "#FFC107"
+        }
+    },
+    {
+        "model": "expenses.category",
+        "pk": 4,
+        "fields": {
+            "name": "Water",
+            "icon": "💧",
+            "color": "#00BCD4"
+        }
+    },
+    {
+        "model": "expenses.category",
+        "pk": 5,
+        "fields": {
+            "name": "Rent",
+            "icon": "🏠",
+            "color": "#673AB7"
+        }
+    },
+    {
+        "model": "expenses.category",
+        "pk": 6,
+        "fields": {
+            "name": "Miscellaneous",
+            "icon": "💰",
+            "color": "#9E9E9E"
+        }
+    },
+    {
+        "model": "expenses.expense",
+        "pk": 1,
+        "fields": {
+            "title": "Pizza Night",
+            "total_amount": "400.00",
+            "paid_by": 13,
+            "category": 1,
+            "date": "2025-11-12",
+            "split_type": "equal",
+            "notes": "",
+            "edit_status": "requested",
+            "edit_requested_by": 13,
+            "edit_requested_at": null,
+            "edit_approved_by": null,
+            "edit_approved_at": null,
+            "created_at": "2025-11-12T20:54:24.836Z",
+            "updated_at": "2025-11-27T21:12:24.370Z"
+        }
+    },
+    {
+        "model": "expenses.expense",
+        "pk": 2,
+        "fields": {
+            "title": "Beer Party",
+            "total_amount": "750.00",
+            "paid_by": 2,
+            "category": 2,
+            "date": "2025-11-11",
+            "split_type": "equal",
+            "notes": "",
+            "edit_status": "none",
+            "edit_requested_by": null,
+            "edit_requested_at": null,
+            "edit_approved_by": null,
+            "edit_approved_at": null,
+            "created_at": "2025-11-12T20:54:27.382Z",
+            "updated_at": "2025-11-12T20:54:27.382Z"
+        }
+    },
+    {
+        "model": "expenses.expense",
+        "pk": 3,
+        "fields": {
+            "title": "Electricity Bill",
+            "total_amount": "200.00",
+            "paid_by": 1,
+            "category": 3,
+            "date": "2025-11-10",
+            "split_type": "equal",
+            "notes": "",
+            "edit_status": "none",
+            "edit_requested_by": null,
+            "edit_requested_at": null,
+            "edit_approved_by": null,
+            "edit_approved_at": null,
+            "created_at": "2025-11-12T20:54:30.959Z",
+            "updated_at": "2025-11-12T20:54:30.959Z"
+        }
+    },
+    {
+        "model": "expenses.expensepayer",
+        "pk": 1,
+        "fields": {
+            "expense": 1,
+            "user": 13,
+            "amount": "400.00"
+        }
+    },
+    {
+        "model": "expenses.expenseshare",
+        "pk": 1,
+        "fields": {
+            "expense": 1,
+            "member": 1,
+            "share_amount": "133.33",
+            "percentage": null
+        }
+    },
+    {
+        "model": "expenses.expenseshare",
+        "pk": 2,
+        "fields": {
+            "expense": 1,
+            "member": 2,
+            "share_amount": "133.33",
+            "percentage": null
+        }
+    },
+    {
+        "model": "expenses.expenseshare",
+        "pk": 3,
+        "fields": {
+            "expense": 1,
+            "member": 3,
+            "share_amount": "133.33",
+            "percentage": null
+        }
+    },
+    {
+        "model": "expenses.expenseshare",
+        "pk": 4,
+        "fields": {
+            "expense": 2,
+            "member": 1,
+            "share_amount": "187.50",
+            "percentage": null
+        }
+    },
+    {
+        "model": "expenses.expenseshare",
+        "pk": 5,
+        "fields": {
+            "expense": 2,
+            "member": 2,
+            "share_amount": "187.50",
+            "percentage": null
+        }
+    },
+    {
+        "model": "expenses.expenseshare",
+        "pk": 6,
+        "fields": {
+            "expense": 2,
+            "member": 3,
+            "share_amount": "187.50",
+            "percentage": null
+        }
+    },
+    {
+        "model": "expenses.expenseshare",
+        "pk": 7,
+        "fields": {
+            "expense": 2,
+            "member": 4,
+            "share_amount": "187.50",
+            "percentage": null
+        }
+    },
+    {
+        "model": "expenses.expenseshare",
+        "pk": 8,
+        "fields": {
+            "expense": 3,
+            "member": 1,
+            "share_amount": "100.00",
+            "percentage": null
+        }
+    },
+    {
+        "model": "expenses.expenseshare",
+        "pk": 9,
+        "fields": {
+            "expense": 3,
+            "member": 2,
+            "share_amount": "100.00",
+            "percentage": null
+        }
+    },
+    {
+        "model": "recurring.recurringrule",
+        "pk": 2,
+        "fields": {
+            "title": "Electricity",
+            "type": "electricity",
+            "amount": "2000.00",
+            "frequency": "bimonthly",
+            "frequency_count": 1,
+            "next_due_date": "2025-11-30",
+            "end_date": null,
+            "weekly_day": null,
+            "monthly_date": null,
+            "payment_type": "fixed_person",
+            "rotation_member_count": null,
+            "split_equal": true,
+            "is_active": true,
+            "created_at": "2025-11-12T20:53:51.611Z",
+            "updated_at": "2025-11-12T20:53:51.612Z"
+        }
+    },
+    {
+        "model": "recurring.recurringrule",
+        "pk": 3,
+        "fields": {
+            "title": "Water Refill",
+            "type": "other",
+            "amount": "140.00",
+            "frequency": "weekly",
+            "frequency_count": 2,
+            "next_due_date": "2025-11-23",
+            "end_date": null,
+            "weekly_day": 5,
+            "monthly_date": null,
+            "payment_type": "rotate_members",
+            "rotation_member_count": 2,
+            "split_equal": true,
+            "is_active": true,
+            "created_at": "2025-11-23T21:34:36.381Z",
+            "updated_at": "2025-11-23T21:34:36.381Z"
+        }
+    }
+]

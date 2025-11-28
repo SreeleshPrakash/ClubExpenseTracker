@@ -1,0 +1,416 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Bulk Settlement - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/balance/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24">
+  <div class="glass-card mb-4">
+    <h2 class="text-xl font-semibold text-purple-600 mb-2">Bulk Settlement</h2>
+    <p class="text-sm text-gray-600">Create multiple settlements at once with automatic split calculations</p>
+  </div>
+  
+  <form id="bulk-settle-form">
+    <!-- Settlement Type -->
+    <div class="glass-card mb-4">
+      <label class="block text-sm font-medium text-gray-700 mb-2">Settlement Type</label>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+          <input type="radio" name="settlement_type" value="one_to_many" checked class="mr-2">
+          <div>
+            <p class="text-sm font-medium">One to Many</p>
+            <p class="text-xs text-gray-500">One payer pays multiple receivers</p>
+          </div>
+        </label>
+        <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+          <input type="radio" name="settlement_type" value="many_to_one" class="mr-2">
+          <div>
+            <p class="text-sm font-medium">Many to One</p>
+            <p class="text-xs text-gray-500">Multiple payers pay one receiver</p>
+          </div>
+        </label>
+      </div>
+    </div>
+    
+    <!-- Payer Section -->
+    <div class="glass-card mb-4" id="payer-section">
+      <label class="block text-sm font-medium text-gray-700 mb-2">
+        <span id="payer-label">Payer</span>
+        <span class="text-red-500">*</span>
+      </label>
+      <select id="payer" name="payer" class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
+        <option value="">Select payer</option>
+      </select>
+    </div>
+    
+    <!-- Receivers Section -->
+    <div class="glass-card mb-4" id="receivers-section">
+      <label class="block text-sm font-medium text-gray-700 mb-2">
+        <span id="receivers-label">Receivers</span>
+        <span class="text-red-500">*</span>
+      </label>
+      <div id="receivers-list" class="space-y-2 mb-2">
+        <!-- Receivers will be added here -->
+      </div>
+      <button type="button" onclick="addReceiver()" class="w-full px-4 py-2 border border-purple-600 text-purple-600 rounded-lg hover:bg-purple-50 transition">
+        <span class="material-icons-outlined text-sm align-middle">add</span>
+        Add Receiver
+      </button>
+    </div>
+    
+    <!-- Total Amount & Split Type -->
+    <div class="glass-card mb-4">
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">
+            Total Amount
+            <span class="text-red-500">*</span>
+          </label>
+          <input type="number" id="total_amount" name="total_amount" step="0.01" min="0.01" 
+                 class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Split Type</label>
+          <select id="split_type" name="split_type" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+            <option value="equal">Equal Split</option>
+            <option value="custom">Custom Amounts</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Payment Details -->
+    <div class="glass-card mb-4">
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Payment Mode</label>
+          <select id="payment_mode" name="payment_mode" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+            <option value="cash">Cash</option>
+            <option value="bank">Bank Transfer</option>
+            <option value="upi">UPI</option>
+            <option value="cheque">Cheque</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Transaction Date</label>
+          <input type="date" id="transaction_date" name="transaction_date" 
+                 class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+        </div>
+      </div>
+      
+      <div class="mt-4" id="transaction-slip-container" style="display: none;">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Transaction Slip (Image)</label>
+        <input type="file" id="transaction_slip" name="transaction_slip" accept="image/*" 
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+        <p class="text-xs text-gray-500 mt-1">Upload transaction slip for bank/UPI payments</p>
+      </div>
+      
+      <div class="mt-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Notes (optional)</label>
+        <textarea id="notes" name="notes" rows="3" 
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                  placeholder="Add any notes about this bulk settlement..."></textarea>
+      </div>
+    </div>
+    
+    <!-- Settlement Preview -->
+    <div class="glass-card mb-4" id="preview-section" style="display: none;">
+      <h3 class="text-lg font-semibold text-purple-600 mb-3">Settlement Preview</h3>
+      <div id="preview-content" class="space-y-2">
+        <!-- Preview will be generated here -->
+      </div>
+    </div>
+    
+    <!-- Submit Button -->
+    <button type="submit" class="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold hover:bg-purple-700 transition">
+      Create Bulk Settlement
+    </button>
+  </form>
+</div>
+
+<script>
+let members = [];
+let receivers = [];
+let receiverIdCounter = 0;
+
+document.addEventListener('DOMContentLoaded', async function() {
+  try {
+    // Load members
+    const membersResponse = await api.get('/members/');
+    members = membersResponse.data.results || membersResponse.data;
+    
+    // Populate payer dropdown
+    const payerSelect = document.getElementById('payer');
+    members.forEach(member => {
+      const option = document.createElement('option');
+      option.value = member.id;
+      option.textContent = member.name || member.email;
+      payerSelect.appendChild(option);
+    });
+    
+    // Set today's date as default
+    document.getElementById('transaction_date').valueAsDate = new Date();
+    
+  } catch (error) {
+    console.error('Error loading members:', error);
+    api.showToast('Error loading members', 'error');
+  }
+  
+  // Event listeners
+  document.querySelectorAll('input[name="settlement_type"]').forEach(radio => {
+    radio.addEventListener('change', updateFormLabels);
+  });
+  
+  document.getElementById('split_type').addEventListener('change', updatePreview);
+  document.getElementById('total_amount').addEventListener('input', updatePreview);
+  document.getElementById('payment_mode').addEventListener('change', function() {
+    const slipContainer = document.getElementById('transaction-slip-container');
+    if (['bank', 'upi'].includes(this.value)) {
+      slipContainer.style.display = 'block';
+      document.getElementById('transaction_slip').required = true;
+    } else {
+      slipContainer.style.display = 'none';
+      document.getElementById('transaction_slip').required = false;
+    }
+  });
+  
+  document.getElementById('bulk-settle-form').addEventListener('submit', handleSubmit);
+  
+  // Initialize with one receiver
+  addReceiver();
+  updateFormLabels();
+});
+
+function updateFormLabels() {
+  const settlementType = document.querySelector('input[name="settlement_type"]:checked').value;
+  const payerLabel = document.getElementById('payer-label');
+  const receiversLabel = document.getElementById('receivers-label');
+  
+  if (settlementType === 'one_to_many') {
+    payerLabel.textContent = 'Payer';
+    receiversLabel.textContent = 'Receivers';
+  } else {
+    payerLabel.textContent = 'Receiver';
+    receiversLabel.textContent = 'Payers';
+  }
+  
+  updatePreview();
+}
+
+function addReceiver() {
+  const receiverId = receiverIdCounter++;
+  const receiverDiv = document.createElement('div');
+  receiverDiv.className = 'flex items-center gap-2';
+  receiverDiv.id = `receiver-${receiverId}`;
+  
+  receiverDiv.innerHTML = `
+    <select class="flex-1 px-3 py-2 border border-gray-300 rounded-lg receiver-select" data-receiver-id="${receiverId}">
+      <option value="">Select member</option>
+    </select>
+    <input type="number" class="w-24 px-3 py-2 border border-gray-300 rounded-lg receiver-amount" 
+           data-receiver-id="${receiverId}" placeholder="Amount" step="0.01" min="0.01">
+    <button type="button" onclick="removeReceiver(${receiverId})" 
+            class="p-2 text-red-600 hover:bg-red-50 rounded-lg transition">
+      <span class="material-icons-outlined">remove</span>
+    </button>
+  `;
+  
+  document.getElementById('receivers-list').appendChild(receiverDiv);
+  
+  // Populate member options
+  const select = receiverDiv.querySelector('.receiver-select');
+  members.forEach(member => {
+    const option = document.createElement('option');
+    option.value = member.id;
+    option.textContent = member.name || member.email;
+    select.appendChild(option);
+  });
+  
+  // Add event listeners
+  select.addEventListener('change', updatePreview);
+  receiverDiv.querySelector('.receiver-amount').addEventListener('input', updatePreview);
+  
+  receivers.push({ id: receiverId, memberId: null, amount: 0 });
+  updatePreview();
+}
+
+function removeReceiver(receiverId) {
+  const element = document.getElementById(`receiver-${receiverId}`);
+  if (element) {
+    element.remove();
+    receivers = receivers.filter(r => r.id !== receiverId);
+    updatePreview();
+  }
+}
+
+function updatePreview() {
+  const settlementType = document.querySelector('input[name="settlement_type"]:checked').value;
+  const splitType = document.getElementById('split_type').value;
+  const totalAmount = parseFloat(document.getElementById('total_amount').value) || 0;
+  const payerId = document.getElementById('payer').value;
+  
+  // Get selected receivers
+  const selectedReceivers = [];
+  document.querySelectorAll('.receiver-select').forEach(select => {
+    const memberId = select.value;
+    const amountInput = document.querySelector(`.receiver-amount[data-receiver-id="${select.dataset.receiverId}"]`);
+    const amount = parseFloat(amountInput.value) || 0;
+    
+    if (memberId) {
+      selectedReceivers.push({
+        memberId: parseInt(memberId),
+        amount: amount
+      });
+    }
+  });
+  
+  if (selectedReceivers.length === 0 || totalAmount <= 0) {
+    document.getElementById('preview-section').style.display = 'none';
+    return;
+  }
+  
+  // Calculate amounts
+  let calculatedReceivers = [];
+  if (splitType === 'equal') {
+    const equalAmount = totalAmount / selectedReceivers.length;
+    calculatedReceivers = selectedReceivers.map(r => ({
+      ...r,
+      calculatedAmount: equalAmount
+    }));
+  } else {
+    calculatedReceivers = selectedReceivers;
+  }
+  
+  // Generate preview HTML
+  const previewContent = document.getElementById('preview-content');
+  const payer = members.find(m => m.id == payerId);
+  
+  let previewHTML = `
+    <div class="bg-gray-50 p-3 rounded-lg">
+      <p class="text-sm font-medium text-gray-700 mb-2">
+        ${settlementType === 'one_to_many' ? 'Payer' : 'Receiver'}: 
+        <span class="text-purple-600">${payer ? (payer.name || payer.email) : 'Not selected'}</span>
+      </p>
+      <p class="text-sm text-gray-600 mb-3">Total Amount: <span class="font-semibold">₹${totalAmount.toFixed(2)}</span></p>
+      
+      <p class="text-xs font-medium text-gray-600 mb-2">${settlementType === 'one_to_many' ? 'Receivers' : 'Payers'}:</p>
+  `;
+  
+  calculatedReceivers.forEach(receiver => {
+    const member = members.find(m => m.id == receiver.memberId);
+    const amount = splitType === 'equal' ? receiver.calculatedAmount : receiver.amount;
+    previewHTML += `
+      <div class="flex justify-between items-center py-1 text-sm">
+        <span>${member ? (member.name || member.email) : 'Unknown'}</span>
+        <span class="font-medium">₹${amount.toFixed(2)}</span>
+      </div>
+    `;
+  });
+  
+  previewHTML += '</div>';
+  previewContent.innerHTML = previewHTML;
+  document.getElementById('preview-section').style.display = 'block';
+}
+
+async function handleSubmit(e) {
+  e.preventDefault();
+  
+  const settlementType = document.querySelector('input[name="settlement_type"]:checked').value;
+  const splitType = document.getElementById('split_type').value;
+  const totalAmount = parseFloat(document.getElementById('total_amount').value);
+  const payerId = parseInt(document.getElementById('payer').value);
+  const paymentMode = document.getElementById('payment_mode').value;
+  const transactionDate = document.getElementById('transaction_date').value;
+  const notes = document.getElementById('notes').value;
+  
+  // Get receivers data
+  const settlements = [];
+  document.querySelectorAll('.receiver-select').forEach(select => {
+    const memberId = parseInt(select.value);
+    const amountInput = document.querySelector(`.receiver-amount[data-receiver-id="${select.dataset.receiverId}"]`);
+    
+    if (memberId) {
+      let amount;
+      if (splitType === 'equal') {
+        amount = totalAmount / document.querySelectorAll('.receiver-select').length;
+      } else {
+        amount = parseFloat(amountInput.value) || 0;
+      }
+      
+      if (settlementType === 'one_to_many') {
+        settlements.push({
+          payer: payerId,
+          receiver: memberId,
+          amount: amount,
+          payment_mode: paymentMode,
+          transaction_date: transactionDate,
+          notes: notes
+        });
+      } else {
+        settlements.push({
+          payer: memberId,
+          receiver: payerId,
+          amount: amount,
+          payment_mode: paymentMode,
+          transaction_date: transactionDate,
+          notes: notes
+        });
+      }
+    }
+  });
+  
+  if (settlements.length === 0) {
+    api.showToast('Please select at least one receiver', 'error');
+    return;
+  }
+  
+  // Validate total for custom split
+  if (splitType === 'custom') {
+    const customTotal = settlements.reduce((sum, s) => sum + s.amount, 0);
+    if (Math.abs(customTotal - totalAmount) > 0.01) {
+      api.showToast('Custom amounts must sum up to the total amount', 'error');
+      return;
+    }
+  }
+  
+  try {
+    // Create settlements
+    const token = localStorage.getItem('access');
+    const promises = settlements.map(settlement => {
+      const formData = new FormData();
+      Object.keys(settlement).forEach(key => {
+        if (settlement[key] !== null && settlement[key] !== undefined) {
+          formData.append(key, settlement[key]);
+        }
+      });
+      
+      // Add transaction slip if applicable
+      const transactionSlip = document.getElementById('transaction_slip').files[0];
+      if (transactionSlip && ['bank', 'upi'].includes(paymentMode)) {
+        formData.append('transaction_slip', transactionSlip);
+      }
+      
+      return axios.post('/api/v1/expenses/settlements/', formData, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+    });
+    
+    await Promise.all(promises);
+    
+    api.showToast(`${settlements.length} settlement(s) created successfully!`, 'success');
+    setTimeout(() => {
+      window.location.href = '/settlements/';
+    }, 1500);
+    
+  } catch (error) {
+    console.error('Error creating bulk settlements:', error);
+    api.showToast(error.response?.data?.detail || 'Error creating settlements', 'error');
+  }
+}
+</script>
+{% endblock %}

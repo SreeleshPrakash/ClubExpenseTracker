@@ -1,0 +1,639 @@
+<nav class="bottom-nav">
+  <!-- Main Navigation -->
+  <a href="/dashboard/" class="nav-item" data-nav="dashboard">
+    <span class="material-icons-outlined nav-icon">home</span>
+    <span class="nav-label">Dashboard</span>
+  </a>
+  <a href="/expenses/" class="nav-item" data-nav="expenses">
+    <span class="material-icons-outlined nav-icon">payments</span>
+    <span class="nav-label">Expenses</span>
+  </a>
+  
+  <!-- Center FAB Space -->
+  <div class="fab-spacer"></div>
+  
+  <!-- Balance and Profile -->
+  <a href="/balance/" class="nav-item" data-nav="balance">
+    <span class="material-icons-outlined nav-icon">account_balance_wallet</span>
+    <span class="nav-label">Balance</span>
+  </a>
+  <a href="/profile/" class="nav-item" data-nav="profile">
+    <span class="material-icons-outlined nav-icon">person</span>
+    <span class="nav-label">Profile</span>
+  </a>
+</nav>
+
+<!-- Floating Action Button -->
+<div class="fab" id="main-fab">
+  <span class="material-icons-outlined">add</span>
+</div>
+
+<!-- FAB Menu (hidden by default) -->
+<div class="fab-menu" id="fab-menu">
+  <div class="fab-menu-item" data-action="add-expense">
+    <span class="material-icons-outlined">receipt_long</span>
+    <span>Add Expense</span>
+  </div>
+  <div class="fab-menu-item" data-action="settle">
+    <span class="material-icons-outlined">swap_horiz</span>
+    <span>Settle</span>
+  </div>
+  <div class="fab-menu-item admin-only hidden" data-action="add-user">
+    <span class="material-icons-outlined">person_add</span>
+    <span>Add User</span>
+  </div>
+</div>
+
+<!-- Overlay for FAB menu -->
+<div class="fab-overlay" id="fab-overlay"></div>
+
+<style>
+/* Enhanced Bottom Navigation Styles */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  /* left: 0; */
+  right: 0;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 0;
+  z-index: 1000;
+  height: 65px;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+}
+
+.fab-spacer {
+  width: 60px;
+  flex-shrink: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  height: 100%;
+  padding: 6px 4px;
+  text-decoration: none;
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 500;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+  border-radius: 12px;
+  margin: 4px;
+}
+
+.nav-item:hover {
+  background: rgba(147, 51, 234, 0.08);
+  color: #9333ea;
+  transform: translateY(-1px);
+}
+
+.nav-item.active {
+  color: #9333ea;
+  background: rgba(147, 51, 234, 0.12);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(147, 51, 234, 0.15);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  background: #9333ea;
+  border-radius: 50%;
+  opacity: 0.8;
+}
+
+.nav-icon {
+  font-size: 22px;
+  margin-bottom: 3px;
+  transition: all 0.2s ease;
+  display: block;
+  line-height: 1;
+}
+
+/* Enhanced FAB Styles */
+.fab {
+  -webkit-tap-highlight-color: transparent; /* Remove tap highlight on mobile */
+  touch-action: manipulation; /* Prevent double-tap zoom */
+  user-select: none; /* Prevent text selection */
+  -webkit-user-select: none;
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(135deg, #9333ea, #a855f7);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  box-shadow: 0 4px 12px rgba(147, 51, 234, 0.3);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  z-index: 1001;
+}
+
+.fab:hover {
+  transform: translateX(-50%) scale(1.1);
+  box-shadow: 0 6px 20px rgba(147, 51, 234, 0.4);
+}
+
+.fab.active {
+  transform: translateX(-50%) rotate(45deg);
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+}
+
+/* FAB Menu */
+.fab-menu {
+  position: fixed;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  padding: 8px;
+  display: none;
+  z-index: 1002;
+  min-width: 200px;
+}
+
+.fab-menu.show {
+  display: block;
+  animation: slideUp 0.3s ease;
+}
+
+.fab-menu-item {
+  -webkit-tap-highlight-color: transparent; /* Remove tap highlight on mobile */
+  touch-action: manipulation; /* Prevent double-tap zoom */
+  user-select: none; /* Prevent text selection */
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  gap: 12px;
+}
+
+.fab-menu-item:hover {
+  background: rgba(147, 51, 234, 0.1);
+}
+
+.fab-menu-item .material-icons-outlined {
+  color: #9333ea;
+  font-size: 20px;
+}
+
+.fab-menu-item span {
+  color: #374151;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.fab-menu-item.admin-only {
+  background: rgba(34, 197, 94, 0.05);
+}
+
+.fab-menu-item.admin-only .material-icons-outlined {
+  color: #16a34a;
+}
+
+/* FAB Overlay */
+.fab-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.3);
+  z-index: 1000;
+  display: none;
+  backdrop-filter: blur(2px);
+}
+
+.fab-overlay.show {
+  display: block;
+}
+
+/* Animations */
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Mobile Responsive - Optimized for mobile */
+@media (max-width: 640px) {
+  .bottom-nav {
+    height: 60px;
+  }
+  
+  .nav-item {
+    padding: 4px 2px;
+    font-size: 10px;
+    margin: 2px;
+  }
+  
+  .nav-icon {
+    font-size: 20px;
+    margin-bottom: 2px;
+  }
+  
+  .nav-label {
+    font-size: 9px;
+  }
+  
+  .fab-spacer {
+    width: 56px;
+  }
+}
+
+.nav-label {
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  transition: all 0.2s ease;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.fab {
+    z-index: 5000;
+}
+
+.fab-menu {
+    z-index: 6000;  /* menu above fab */
+}
+
+.fab-overlay {
+    z-index: 5500;
+}
+
+/* Touch feedback for mobile */
+@media (hover: none) and (pointer: coarse) {
+  .nav-item:active {
+    background: rgba(147, 51, 234, 0.15);
+    transform: scale(0.95);
+  }
+  
+  .nav-item.active:active {
+    transform: scale(0.95) translateY(-2px);
+  }
+}
+
+/* Compact Navigation for very small screens */
+@media (max-width: 480px) {
+  .bottom-nav {
+    height: 56px;
+  }
+  
+  .nav-item {
+    padding: 3px 1px;
+    margin: 1px;
+  }
+  
+  .nav-icon {
+    font-size: 18px;
+    margin-bottom: 1px;
+  }
+  
+  .nav-label {
+    font-size: 8px;
+  }
+  
+  .fab-spacer {
+    width: 52px;
+  }
+}
+
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  initializeNavigation();
+  initializeFAB();
+  checkAdminAccess();
+  setActiveNavigation();
+});
+
+function initializeNavigation() {
+  // Handle navigation clicks
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', function(e) {
+      // Remove active class from all items
+      document.querySelectorAll('.nav-item').forEach(nav => {
+        nav.classList.remove('active');
+      });
+      
+      // Add active class to clicked item
+      this.classList.add('active');
+    });
+  });
+}
+
+function initializeFAB() {
+  const fab = document.getElementById('main-fab');
+  const fabMenu = document.getElementById('fab-menu');
+  const fabOverlay = document.getElementById('fab-overlay');
+  
+  if (!fab || !fabMenu || !fabOverlay) {
+    console.warn('FAB elements not found');
+    return;
+  }
+  
+  // Toggle FAB menu - prevent all default behaviors and redirects
+  // Handle both click and touch events for better mobile support
+  const handleFABToggle = function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+
+    const isOpen = fabMenu.classList.contains('show');
+
+    if (isOpen) {
+      closeFABMenu();
+    } else {
+      openFABMenu();
+    }
+    
+    return false; // Additional safeguard
+  };
+  
+  fab.addEventListener('click', handleFABToggle, { passive: false });
+  fab.addEventListener('touchend', function(e) {
+    e.preventDefault();
+    handleFABToggle(e);
+  }, { passive: false });
+  
+  // Close menu when clicking overlay - support both click and touch
+  const handleOverlayClose = function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    closeFABMenu();
+    return false;
+  };
+  
+  fabOverlay.addEventListener('click', handleOverlayClose, { passive: false });
+  fabOverlay.addEventListener('touchend', function(e) {
+    e.preventDefault();
+    handleOverlayClose(e);
+  }, { passive: false });
+  
+  // Handle FAB menu items - ensure only selected action runs
+  // Support both click and touch events for better mobile support
+  document.querySelectorAll('.fab-menu-item').forEach(item => {
+    const handleMenuItemClick = function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      const action = this.dataset.action;
+      if (!action) {
+        console.warn('FAB menu item has no action');
+        return false;
+      }
+
+      // Close menu first
+      closeFABMenu();
+      
+      // Small delay to ensure menu is closed before navigation
+      setTimeout(() => {
+        handleFABAction(action);
+      }, 100);
+      
+      return false;
+    };
+    
+    item.addEventListener('click', handleMenuItemClick, { passive: false });
+    item.addEventListener('touchend', function(e) {
+      e.preventDefault();
+      handleMenuItemClick.call(this, e);
+    }, { passive: false });
+  });
+  
+  // Prevent any accidental clicks on FAB container
+  const fabContainer = fab.closest('.fab');
+  if (fabContainer) {
+    fabContainer.addEventListener('click', function(e) {
+      // Only prevent if clicking on the container itself, not the button
+      if (e.target === fabContainer && e.target !== fab) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, { passive: false });
+  }
+}
+
+function openFABMenu() {
+  const fab = document.getElementById('main-fab');
+  const fabMenu = document.getElementById('fab-menu');
+  const fabOverlay = document.getElementById('fab-overlay');
+  
+  if (!fab || !fabMenu || !fabOverlay) return;
+  
+  fab.classList.add('active');
+  fabMenu.classList.add('show');
+  fabOverlay.classList.add('show');
+  
+  // Prevent body scroll when menu is open (better for mobile)
+  document.body.style.overflow = 'hidden';
+}
+
+function closeFABMenu() {
+  const fab = document.getElementById('main-fab');
+  const fabMenu = document.getElementById('fab-menu');
+  const fabOverlay = document.getElementById('fab-overlay');
+  
+  if (!fab || !fabMenu || !fabOverlay) return;
+  
+  fab.classList.remove('active');
+  fabMenu.classList.remove('show');
+  fabOverlay.classList.remove('show');
+  
+  // Restore body scroll
+  document.body.style.overflow = '';
+}
+
+// function handleFABAction(action) {
+//   switch(action) {
+//     case 'add-expense':
+//       // Fetch users and categories before redirecting
+//       fetchUsersAndCategoriesForExpense();
+//       break;
+//     case 'settle':
+//       window.location.href = '/balance/settle/';
+//       break;
+//     case 'add-user':
+//       window.location.href = '/auth/admin/users/add/';
+//       break;
+//     case 'water-duty':
+//       window.location.href = '/water/rotation/';
+//       break;
+//     default:
+//       console.log('Unknown action:', action);
+//   }
+// }
+
+function handleFABAction(action) {
+    if (!action) return; // FAB itself or accidental clicks do nothing
+
+    switch (action) {
+        case "add-expense":
+            window.location.href = "/expenses/add/";
+            break;
+
+        case "settle":
+            window.location.href = "/balance/settle/";
+            break;
+
+        case "add-user":
+            window.location.href = "/auth/admin/users/add/";
+            break;
+
+        case "add-recurring-expense":
+            window.location.href = "/recurring-expenses/add/";
+            break;
+
+        case "add-category":
+            window.location.href = "/categories/add/";
+            break;
+
+        default:
+            console.warn('Unknown FAB action:', action);
+    }
+}
+
+
+async function checkAdminAccess() {
+  try {
+    if (typeof api !== 'undefined') {
+      const response = await api.get('/members/me/');
+      const user = response.data;
+      
+      if (user.is_admin) {
+        // Show admin-only FAB items
+        document.querySelectorAll('.admin-only').forEach(item => {
+          item.classList.remove('hidden');
+        });
+      }
+    }
+  } catch (error) {
+    console.error('Error checking admin access:', error);
+  }
+}
+
+function setActiveNavigation() {
+  // Set active navigation based on current URL
+  const currentPath = window.location.pathname;
+  const navItems = document.querySelectorAll('.nav-item');
+  
+  navItems.forEach(item => {
+    const href = item.getAttribute('href');
+    if (href && currentPath.startsWith(href.replace(/\/$/, ''))) {
+      item.classList.add('active');
+    } else {
+      item.classList.remove('active');
+    }
+  });
+}
+
+// Update active navigation on page navigation
+window.addEventListener('popstate', setActiveNavigation);
+window.addEventListener('pushstate', setActiveNavigation);
+
+// Handle keyboard navigation
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    closeFABMenu();
+  }
+});
+
+// Fetch users and categories using admin endpoints
+async function fetchUsersAndCategoriesForExpense() {
+  console.log('Fetching users and categories for expense...');
+  
+  // Get token from localStorage
+  const token = localStorage.getItem('access_token');
+  if (!token) {
+    console.error('No authentication token found');
+    alert('Please log in again');
+    return;
+  }
+  
+  const axiosConfig = {
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    }
+  };
+  
+  try {
+    // Fetch users using admin endpoint
+    console.log('Fetching users from admin/users/');
+    const usersResponse = await axios.get('/api/v1/admin/users/', axiosConfig);
+    const users = usersResponse.data.results || usersResponse.data;
+    console.log('Users fetched:', users);
+    
+    // Store users in sessionStorage for the add expense page
+    sessionStorage.setItem('expenseUsers', JSON.stringify(users));
+    
+  } catch (error) {
+    console.error('Failed to fetch users:', error);
+    alert('Failed to fetch users. Please try again.');
+    return;
+  }
+  
+  try {
+    // Fetch categories using admin endpoint
+    console.log('Fetching categories from expenses/categories/');
+    const categoriesResponse = await axios.get('/api/v1/expenses/categories/', axiosConfig);
+    const categories = categoriesResponse.data.results || categoriesResponse.data;
+    console.log('Categories fetched:', categories);
+    
+    // Store categories in sessionStorage for the add expense page
+    sessionStorage.setItem('expenseCategories', JSON.stringify(categories));
+    
+    // Redirect to add expense page
+    window.location.href = '/expenses/add/';
+    
+  } catch (error) {
+    console.error('Failed to fetch categories:', error);
+    alert('Failed to fetch categories. Please try again.');
+  }
+}
+</script>
+

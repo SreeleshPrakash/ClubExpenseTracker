@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ClubTrack – Final Design Preview</title>
+
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <!-- Material Symbols Rounded -->
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/>
+
+  <style>
+    /* === ROOT & TYPOGRAPHY === */
+    :root {
+      --primary: #673AB7;
+      --accent: #3F51B5;
+      --bg: #EEEEEE;
+      --card: #FFFFFF;
+      --text: #212121;
+      --success: #4CAF50;
+      --danger: #F44336;
+      --border: #E0E0E0;
+      --shadow: 0 4px 12px rgba(0,0,0,0.08);
+      --radius: 12px;
+      --transition: all 0.2s ease;
+      --glass-bg: rgba(255, 255, 255, 0.7);
+      --glass-blur: blur(20px);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 80px;
+      min-height: 100vh;
+    }
+
+    h1, h2, h3 { font-weight: 600; color: var(--primary); }
+    h1 { font-size: 26px; }
+    h2 { font-size: 20px; margin-bottom: 12px; }
+    p, small { font-size: 14px; color: #555; }
+
+    /* === LAYOUT === */
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* === GLASSMORPHIC CARD === */
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(255,255,255,0.3);
+      box-shadow: var(--shadow);
+    }
+
+    /* === STANDARD CARD === */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+      border-left: 4px solid var(--primary);
+      transition: var(--transition);
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+
+    /* === BUTTONS & FAB === */
+    .btn, .fab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      text-decoration: none;
+      transition: var(--transition);
+      cursor: pointer;
+      border: none;
+    }
+    .btn-primary { background: var(--primary); color: #FFF; }
+    .btn-primary:hover { background: #5E35B1; transform: scale(0.98); }
+    .btn-accent { background: var(--accent); color: #FFF; }
+    .btn-accent:hover { background: #3949AB; }
+
+    .fab {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 56px;
+      height: 56px;
+      background: var(--primary);
+      color: white;
+      border-radius: 50%;
+      box-shadow: 0 4px 16px rgba(103,58,183,0.4);
+      z-index: 1000;
+      animation: pulse 2s infinite;
+    }
+    .fab:hover { transform: translateX(-50%) scale(1.1); }
+    @keyframes pulse {
+      0% { box-shadow: 0 4px 16px rgba(103,58,183,0.4); }
+      70% { box-shadow: 0 4px 24px rgba(103,58,183,0.6); }
+      100% { box-shadow: 0 4px 16px rgba(103,58,183,0.4); }
+    }
+
+    /* === ICONS === */
+    .icon {
+      font-family: 'Material Symbols Rounded';
+      font-size: 20px;
+      display: inline-block;
+    }
+
+    /* === BOTTOM NAV === */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 0;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+      z-index: 999;
+    }
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: #757575;
+      font-size: 12px;
+      font-weight: 500;
+      transition: var(--transition);
+    }
+    .nav-item.active { color: var(--primary); }
+    .nav-item .icon { font-size: 24px; }
+
+    /* === DASHBOARD GRID === */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    /* === EXPENSE ITEM === */
+    .expense-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.2s;
+    }
+    .expense-item:hover { background: #f9f9f9; }
+    .expense-item:last-child { border-bottom: none; }
+    .expense-title { font-weight: 600; font-size: 15px; }
+    .expense-meta { font-size: 12px; color: #777; }
+
+    /* === SPLIT TOGGLE === */
+    .split-toggle {
+      display: flex;
+      background: #E0E0E0;
+      border-radius: 8px;
+      padding: 4px;
+      margin: 12px 0;
+    }
+    .toggle-btn {
+      flex: 1;
+      padding: 8px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 6px;
+      transition: var(--transition);
+    }
+    .toggle-btn.active {
+      background: var(--primary);
+      color: white;
+    }
+
+    /* === BALANCE TAGS === */
+    .balance-positive { color: var(--success); font-weight: 600; }
+    .balance-negative { color: var(--danger); font-weight: 600; }
+
+    /* === AVATAR === */
+    .avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 600;
+      margin: 0 auto 12px;
+    }
+
+    /* === SKELETON === */
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    .skeleton {
+      background: #e0e0e0;
+      border-radius: 8px;
+      animation: pulse 1.5s infinite;
+    }
+    .skeleton-line { height: 16px; margin: 8px 0; }
+    .skeleton-title { height: 20px; width: 70%; }
+
+    /* === TOAST === */
+    .toast {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--success);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-weight: 500;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      z-index: 1001;
+      animation: slideUp 0.4s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateX(-50%) translateY(100%); opacity: 0; }
+      to { transform: translateX(-50%) translateY(0); opacity: 1; }
+    }
+
+    /* === ANIMATIONS === */
+    .page { animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* === RESPONSIVE === */
+    @media (min-width: 768px) {
+      .container { max-width: 800px; }
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container page">
+
+    <!-- Header -->
+    <header style="text-align:center; margin:24px 0;">
+      <h1>ClubTrack</h1>
+      <p style="color:#666; font-size:15px;">Hi, Akash 👋 · November 2025</p>
+    </header>
+
+    <!-- KPI Dashboard (Glassmorphic) -->
+    <div class="kpi-grid">
+      <div class="glass-card">
+        <div style="font-size:20px; font-weight:600; color:var(--primary);">₹12,450</div>
+        <div style="font-size:12px; color:#777;">Total This Month</div>
+      </div>
+      <div class="glass-card">
+        <div style="font-size:20px; font-weight:600;" class="balance-negative">₹850</div>
+        <div style="font-size:12px; color:#777;">You Owe</div>
+      </div>
+      <div class="glass-card">
+        <div style="font-size:20px; font-weight:600;" class="balance-positive">₹1,200</div>
+        <div style="font-size:12px; color:#777;">You Are Owed</div>
+      </div>
+      <div class="glass-card">
+        <div style="font-size:20px; font-weight:600; color:var(--accent);">3</div>
+        <div style="font-size:12px; color:#777;">Upcoming Bills</div>
+      </div>
+    </div>
+
+    <!-- Profile Card -->
+    <div class="card" style="text-align:center;">
+      <div class="avatar">AK</div>
+      <h2>Akash Kumar</h2>
+      <p>+91 98765 43210</p>
+      <p style="margin:8px 0;"><span class="balance-positive">+₹350</span> Net Balance</p>
+      <button class="btn btn-accent">
+        <span class="icon">edit</span> Edit Profile
+      </button>
+    </div>
+
+    <!-- Recent Expenses -->
+    <div class="card">
+      <h2><span class="icon">receipt_long</span> Recent Expenses</h2>
+      <div class="expense-item">
+        <div>
+          <div class="expense-title">Carrom Powder</div>
+          <div class="expense-meta">Paid by Rohan • 2d ago</div>
+        </div>
+        <div style="font-weight:600; color:var(--primary);">₹180</div>
+      </div>
+      <div class="expense-item">
+        <div>
+          <div class="expense-title">Water Refill (2)</div>
+          <div class="expense-meta">Paid by You • Today</div>
+        </div>
+        <div style="font-weight:600; color:var(--primary);">₹150</div>
+      </div>
+      <div class="expense-item">
+        <div>
+          <div class="expense-title">Pizza Night</div>
+          <div class="expense-meta">Paid by Neha • Yesterday</div>
+        </div>
+        <div style="font-weight:600; color:var(--primary);">₹1,200</div>
+      </div>
+    </div>
+
+    <!-- Split Type Toggle -->
+    <div class="card">
+      <h2><span class="icon">splitscreen</span> Split Type</h2>
+      <div class="split-toggle">
+        <div class="toggle-btn active">Equal</div>
+        <div class="toggle-btn">Percentage</div>
+        <div class="toggle-btn">Custom</div>
+      </div>
+    </div>
+
+    <!-- Upcoming Recurring -->
+    <div class="card">
+      <h2><span class="icon">autorenew</span> Upcoming Bills</h2>
+      <p><strong>Rent:</strong> Due in <strong style="color:var(--danger);">5 days</strong> (₹8,000)</p>
+      <p><strong>Electricity:</strong> Due in 18 days</p>
+      <p><strong>Water Duty:</strong> <span style="color:var(--accent);">Your turn next month</span></p>
+    </div>
+
+    <!-- Balances -->
+    <div class="card">
+      <h2><span class="icon">account_balance_wallet</span> Balances</h2>
+      <p>You owe <strong>Rohan</strong>: <span class="balance-negative">₹450</span></p>
+      <p><strong>Neha</strong> owes you: <span class="balance-positive">₹800</span></p>
+      <button class="btn btn-primary" style="width:100%; margin-top:12px;">
+        <span class="icon">check_circle</span> Settle Up
+      </button>
+    </div>
+
+    <!-- Skeleton Loader -->
+    <div class="card">
+      <h2>Loading Reports...</h2>
+      <div class="skeleton skeleton-title"></div>
+      <div class="skeleton skeleton-line"></div>
+      <div class="skeleton skeleton-line" style="width:60%;"></div>
+    </div>
+
+  </div>
+
+  <!-- FAB -->
+  <button class="fab" onclick="alert('Add Expense Modal')">
+    <span class="icon" style="font-size:28px;">add</span>
+  </button>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" style="display:none;">
+    <span class="icon">check_circle</span> Expense added successfully!
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <a href="#" class="nav-item active">
+      <span class="icon">dashboard</span>
+      <span>Dashboard</span>
+    </a>
+    <a href="#" class="nav-item">
+      <span class="icon">receipt_long</span>
+      <span>Expenses</span>
+    </a>
+    <div style="width:56px;"></div> <!-- FAB Space -->
+    <a href="#" class="nav-item">
+      <span class="icon">account_balance_wallet</span>
+      <span>Balance</span>
+    </a>
+    <a href="#" class="nav-item">
+      <span class="icon">person</span>
+      <span>Profile</span>
+    </a>
+  </nav>
+
+  <script>
+    // Simulate toast
+    setTimeout(() => {
+      const toast = document.getElementById('toast');
+      toast.style.display = 'flex';
+      setTimeout(() => toast.style.display = 'none', 3000);
+    }, 1500);
+  </script>
+
+</body>
+</html>

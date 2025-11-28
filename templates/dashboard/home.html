@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <!-- Welcome Section -->
+  <div class="glass-card mb-4">
+    <h2 class="text-xl font-semibold text-purple-600 mb-2" id="welcome-text">Welcome, User 👋</h2>
+    <p class="text-gray-600 text-sm mb-4">Here's your quick summary for this month.</p>
+    
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-3 gap-3 mt-4">
+      <div class="bg-white rounded-xl p-3 text-center shadow-sm">
+        <p class="text-lg font-semibold text-purple-600" id="total-spend">₹0</p>
+        <p class="text-xs text-gray-500 mt-1">Total Spend</p>
+      </div>
+      <div class="bg-white rounded-xl p-3 text-center shadow-sm">
+        <p class="text-lg font-semibold text-red-600" id="pending-dues">₹0</p>
+        <p class="text-xs text-gray-500 mt-1">Pending Dues</p>
+      </div>
+      <div class="bg-white rounded-xl p-3 text-center shadow-sm">
+        <p class="text-lg font-semibold text-green-600" id="credit">₹0</p>
+        <p class="text-xs text-gray-500 mt-1">Credit</p>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Recent Expenses -->
+  <div class="glass-card mb-4">
+    <h3 class="text-lg font-semibold text-purple-600 mb-3">Recent Expenses</h3>
+    <div id="recent-expenses">
+      <p class="text-gray-500 text-sm py-2">No recent expenses</p>
+    </div>
+  </div>
+  
+  <!-- Upcoming Recurring -->
+  <div class="glass-card mb-4">
+    <h3 class="text-lg font-semibold text-purple-600 mb-3">Upcoming Recurring</h3>
+    <div id="upcoming-recurring">
+      <p class="text-gray-500 text-sm py-2">No upcoming bills</p>
+    </div>
+  </div>
+  
+  <!-- Profile Card -->
+  <div class="glass-card text-center">
+    <img id="profile-avatar" src="https://i.pravatar.cc/80?img=12" alt="Profile" 
+         class="w-20 h-20 rounded-full border-4 border-purple-600 mx-auto mb-3 object-cover">
+    <h3 class="text-lg font-semibold text-purple-600 mb-1" id="profile-name">User Name</h3>
+    <p class="text-sm text-gray-500" id="profile-role">Member</p>
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+  try {
+    // Load dashboard summary
+    const summaryResponse = await api.get('/dashboard/summary/');
+    const summary = summaryResponse.data;
+    
+    // Update KPIs
+    document.getElementById('total-spend').textContent = `₹${summary.total_spend.toFixed(2)}`;
+    document.getElementById('pending-dues').textContent = `₹${summary.pending_dues.toFixed(2)}`;
+    document.getElementById('credit').textContent = `₹${summary.credit.toFixed(2)}`;
+    
+    // Update recent expenses
+    const recentContainer = document.getElementById('recent-expenses');
+    if (summary.recent_expenses && summary.recent_expenses.length > 0) {
+      recentContainer.innerHTML = '';
+      summary.recent_expenses.forEach(exp => {
+        const item = document.createElement('div');
+        item.className = 'flex justify-between items-center py-2 border-b border-gray-200 last:border-0';
+        const emoji = exp.category_icon || (exp.category_name === 'Food' ? '🍕' : exp.category_name === 'Drinks' ? '🍺' : exp.category_name === 'Electricity' ? '💡' : '💰');
+        item.innerHTML = `
+          <span class="text-base">${emoji} ${exp.title || exp.category_name || 'Expense'}</span>
+          <strong class="text-purple-600">₹${parseFloat(exp.amount).toFixed(2)}</strong>
+        `;
+        recentContainer.appendChild(item);
+      });
+    } else {
+      recentContainer.innerHTML = '<p class="text-gray-500 text-sm py-2">No recent expenses</p>';
+    }
+    
+    // Load user profile
+    const userResponse = await api.get('/members/me/');
+    const user = userResponse.data;
+    
+    const userName = user.name || user.email.split('@')[0];
+    document.getElementById('welcome-text').textContent = `Welcome, ${userName} 👋`;
+    document.getElementById('profile-name').textContent = user.name || user.email;
+    
+    // Format join date
+    let joinDateText = user.is_admin ? 'Admin' : 'Member';
+    if (user.date_joined) {
+      const joinDate = new Date(user.date_joined);
+      const month = joinDate.toLocaleString('default', { month: 'short' });
+      const year = joinDate.getFullYear();
+      joinDateText = `${user.is_admin ? 'Admin' : 'Member'} • Joined ${month} ${year}`;
+    }
+    document.getElementById('profile-role').textContent = joinDateText;
+    
+    if (user.avatar) {
+      document.getElementById('profile-avatar').src = user.avatar;
+    }
+    
+    // Load upcoming recurring
+    const recurringResponse = await api.get('/recurring/upcoming/');
+    const upcoming = recurringResponse.data;
+    
+    const recurringContainer = document.getElementById('upcoming-recurring');
+    if (upcoming && upcoming.length > 0) {
+      recurringContainer.innerHTML = '';
+      upcoming.forEach(item => {
+        const days = item.days_until_due || item.days_until;
+        const title = item.title || item.name || 'Recurring Expense';
+        const emoji = title.includes('Rent') ? '🏠' : title.includes('Water') ? '💧' : '💰';
+        const itemDiv = document.createElement('div');
+        itemDiv.className = 'py-2 border-b border-gray-200 last:border-0';
+        itemDiv.innerHTML = `
+          <p class="text-sm">
+            ${emoji} ${title}${days !== undefined ? `: <strong>${days} ${days === 1 ? 'day' : 'days'}</strong>` : ''}
+            ${item.next_rotation ? ` - Next rotation: ${item.next_rotation}` : ''}
+          </p>
+        `;
+        recurringContainer.appendChild(itemDiv);
+      });
+    } else {
+      recurringContainer.innerHTML = '<p class="text-gray-500 text-sm py-2">No upcoming bills</p>';
+    }
+    
+  } catch (error) {
+    console.error('Error loading dashboard:', error);
+    if (error.response?.status === 401) {
+      // Clear tokens and redirect to login
+      localStorage.removeItem('access');
+      localStorage.removeItem('refresh');
+      window.location.href = '/auth/login/';
+    } else {
+      // Show error message but don't break the page
+      console.error('Dashboard loading error:', error);
+      // Update UI to show error state
+      document.getElementById('recent-expenses').innerHTML = '<p class="text-red-500 text-sm py-2">Error loading expenses</p>';
+      document.getElementById('upcoming-recurring').innerHTML = '<p class="text-red-500 text-sm py-2">Error loading recurring</p>';
+    }
+  }
+});
+</script>
+{% endblock %}
+

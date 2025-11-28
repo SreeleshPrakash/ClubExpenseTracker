@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Settlement Management - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/dashboard/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <div class="glass-card mb-4">
+    <h2 class="text-xl font-semibold text-purple-600 mb-4">Settlement Management</h2>
+    <div class="flex gap-2">
+      <button onclick="filterSettlements('all')" class="filter-btn px-3 py-1 rounded-lg text-sm bg-purple-600 text-white">All</button>
+      <button onclick="filterSettlements('pending')" class="filter-btn px-3 py-1 rounded-lg text-sm bg-gray-200 text-gray-700">Pending</button>
+      <button onclick="filterSettlements('confirmed')" class="filter-btn px-3 py-1 rounded-lg text-sm bg-gray-200 text-gray-700">Confirmed</button>
+    </div>
+  </div>
+  
+  <div id="settlements-list" class="space-y-3">
+    <!-- Settlements will be loaded here -->
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<script>
+let currentFilter = 'all';
+
+document.addEventListener('DOMContentLoaded', async function() {
+  if (typeof api === 'undefined') {
+    setTimeout(() => {
+      if (typeof api !== 'undefined') {
+        checkAdminAndLoad();
+      }
+    }, 500);
+    return;
+  }
+  
+  checkAdminAndLoad();
+});
+
+async function checkAdminAndLoad() {
+  try {
+    const userResponse = await api.get('/members/me/');
+    const user = userResponse.data;
+    
+    if (!user.is_admin) {
+      alert('Only admins can access this page.');
+      window.location.href = '/dashboard/';
+      return;
+    }
+    
+    loadSettlements();
+  } catch (error) {
+    console.error('Error checking admin:', error);
+    if (error.response?.status === 401) {
+      window.location.href = '/auth/login/';
+    }
+  }
+}
+
+function filterSettlements(status) {
+  currentFilter = status;
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.classList.remove('bg-purple-600', 'text-white');
+    btn.classList.add('bg-gray-200', 'text-gray-700');
+  });
+  event.target.classList.remove('bg-gray-200', 'text-gray-700');
+  event.target.classList.add('bg-purple-600', 'text-white');
+  loadSettlements();
+}
+
+async function loadSettlements() {
+  try {
+    let url = '/expenses/settlements/';
+    if (currentFilter !== 'all') {
+      url += `?status=${currentFilter}`;
+    }
+    
+    const response = await api.get(url);
+    const settlements = response.data.results || response.data;
+    
+    const listContainer = document.getElementById('settlements-list');
+    listContainer.innerHTML = '';
+    
+    if (settlements.length === 0) {
+      listContainer.innerHTML = '<p class="text-center text-gray-500 py-8">No settlements found</p>';
+      return;
+    }
+    
+    settlements.forEach(settlement => {
+      const statusColor = settlement.status === 'confirmed' ? 'text-green-600' : 
+                         settlement.status === 'pending' ? 'text-yellow-600' : 'text-red-600';
+      
+      const card = document.createElement('div');
+      card.className = 'glass-card';
+      card.innerHTML = `
+        <div class="mb-3">
+          <div class="flex justify-between items-center mb-2">
+            <div>
+              <p class="font-semibold text-gray-800">${settlement.payer_name || settlement.payer_email} → ${settlement.receiver_name || settlement.receiver_email}</p>
+              <p class="text-sm text-gray-500">Amount: ₹${parseFloat(settlement.amount).toFixed(2)}</p>
+            </div>
+            <span class="text-sm font-semibold ${statusColor}">${settlement.status_display || settlement.status}</span>
+          </div>
+          <p class="text-xs text-gray-400">Payment: ${settlement.payment_mode_display || settlement.payment_mode} • ${new Date(settlement.created_at).toLocaleString()}</p>
+          ${settlement.transaction_slip_url ? `<a href="${settlement.transaction_slip_url}" target="_blank" class="text-xs text-blue-600 hover:underline">View Transaction Slip</a>` : ''}
+        </div>
+      `;
+      listContainer.appendChild(card);
+    });
+  } catch (error) {
+    console.error('Error loading settlements:', error);
+    document.getElementById('settlements-list').innerHTML = '<p class="text-center text-red-500 py-8">Error loading settlements</p>';
+  }
+}
+</script>
+{% endblock %}
+

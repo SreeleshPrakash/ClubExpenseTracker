@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Settle Up - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/balance/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24">
+  <div class="glass-card mb-4">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-semibold text-purple-600">Settle Up</h2>
+      <a href="/balance/bulk/" class="px-3 py-1 bg-purple-100 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-200 transition">
+        Bulk Settlement
+      </a>
+    </div>
+    <form id="settle-form">
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Payer</label>
+        <select id="payer" name="payer" class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
+          <!-- Loaded dynamically -->
+        </select>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Receiver</label>
+        <select id="receiver" name="receiver" class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
+          <!-- Loaded dynamically -->
+        </select>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Amount</label>
+        <input type="number" id="amount" name="amount" step="0.01" min="0.01" 
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Payment Mode</label>
+        <select id="payment_mode" name="payment_mode" class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
+          <option value="cash">Cash</option>
+          <option value="bank">Bank</option>
+        </select>
+      </div>
+      
+      <div class="mb-4" id="transaction-slip-container" style="display: none;">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Transaction Slip (Image)</label>
+        <input type="file" id="transaction_slip" name="transaction_slip" accept="image/*" 
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+        <p class="text-xs text-gray-500 mt-1">Upload transaction slip for bank payment</p>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Notes (optional)</label>
+        <textarea id="notes" name="notes" rows="3" 
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg"></textarea>
+      </div>
+      
+      <button type="submit" class="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold">
+        Confirm Settlement
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+  try {
+    // Load members
+    const membersResponse = await api.get('/members/');
+    const members = membersResponse.data.results || membersResponse.data;
+    
+    const payerSelect = document.getElementById('payer');
+    const receiverSelect = document.getElementById('receiver');
+    
+    members.forEach(member => {
+      const option = document.createElement('option');
+      option.value = member.id;
+      option.textContent = member.name || member.email;
+      payerSelect.appendChild(option.cloneNode(true));
+      receiverSelect.appendChild(option);
+    });
+    
+    // Pre-fill from query params
+    const urlParams = new URLSearchParams(window.location.search);
+    const userId = urlParams.get('user_id');
+    if (userId) {
+      receiverSelect.value = userId;
+    }
+    
+  } catch (error) {
+    console.error('Error loading members:', error);
+  }
+  
+  // Show/hide transaction slip based on payment mode
+  document.getElementById('payment_mode').addEventListener('change', function() {
+    const slipContainer = document.getElementById('transaction-slip-container');
+    if (this.value === 'bank') {
+      slipContainer.style.display = 'block';
+      document.getElementById('transaction_slip').required = true;
+    } else {
+      slipContainer.style.display = 'none';
+      document.getElementById('transaction_slip').required = false;
+    }
+  });
+  
+  document.getElementById('settle-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData();
+    formData.append('payer', document.getElementById('payer').value);
+    formData.append('receiver', document.getElementById('receiver').value);
+    formData.append('amount', document.getElementById('amount').value);
+    formData.append('payment_mode', document.getElementById('payment_mode').value);
+    formData.append('notes', document.getElementById('notes').value);
+    
+    const transactionSlip = document.getElementById('transaction_slip').files[0];
+    if (transactionSlip) {
+      formData.append('transaction_slip', transactionSlip);
+    }
+    
+    try {
+      const token = localStorage.getItem('access');
+      await axios.post('/api/v1/expenses/settlements/', formData, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      api.showToast('Settlement request sent! Waiting for receiver confirmation.', 'success');
+      setTimeout(() => {
+        window.location.href = '/balance/';
+      }, 1500);
+    } catch (error) {
+      api.showToast(error.response?.data?.detail || 'Settlement failed', 'error');
+    }
+  });
+});
+</script>
+{% endblock %}
+

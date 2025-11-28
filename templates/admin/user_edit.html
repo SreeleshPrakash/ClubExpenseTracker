@@ -1,0 +1,271 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Edit User - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/auth/admin/users/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <div class="glass-card">
+    <h2 class="text-xl font-semibold text-purple-600 mb-6">Edit User</h2>
+    
+    <form id="edit-user-form">
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Name *</label>
+        <input type="text" id="name" name="name" required
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 bg-gray-50">
+        <span class="text-red-500 text-xs hidden" id="name-error"></span>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Email *</label>
+        <input type="email" id="email" name="email" required readonly
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 bg-gray-100 cursor-not-allowed">
+        <span class="text-gray-400 text-xs">Email cannot be changed</span>
+        <span class="text-red-500 text-xs hidden" id="email-error"></span>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Phone</label>
+        <input type="tel" id="phone" name="phone"
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 bg-gray-50">
+        <span class="text-red-500 text-xs hidden" id="phone-error"></span>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">New Password</label>
+        <input type="password" id="password" name="password" placeholder="Leave blank to keep current password"
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 bg-gray-50">
+        <span class="text-gray-400 text-xs">Only enter if you want to change the password</span>
+        <span class="text-red-500 text-xs hidden" id="password-error"></span>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Confirm New Password</label>
+        <input type="password" id="confirm_password" name="confirm_password" placeholder="Leave blank to keep current password"
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 bg-gray-50">
+        <span class="text-red-500 text-xs hidden" id="confirm-password-error"></span>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Role</label>
+        <select id="role" name="role" 
+                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 bg-gray-50">
+          <option value="member">Member</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      
+      <div class="mb-4">
+        <label class="flex items-center">
+          <input type="checkbox" id="is_active" name="is_active" 
+                 class="w-4 h-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500">
+          <span class="ml-2 text-sm text-gray-700">Active User</span>
+        </label>
+      </div>
+      
+      <div class="mb-6">
+        <div class="bg-gray-100 p-3 rounded-lg">
+          <p class="text-sm text-gray-600 mb-1">
+            <strong>Current Balance:</strong> 
+            <span id="current-balance" class="font-semibold">₹0.00</span>
+          </p>
+          <p class="text-xs text-gray-500">
+            Balance can be adjusted through settlements
+          </p>
+        </div>
+      </div>
+      
+      <div class="flex gap-2">
+        <button type="submit" class="flex-1 bg-purple-600 text-white py-3 rounded-lg font-semibold hover:bg-purple-700 transition">
+          Update User
+        </button>
+        <button type="button" onclick="window.location.href='/auth/admin/users/'" 
+                class="flex-1 bg-gray-300 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-400 transition">
+          Cancel
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<script>
+let userId = null;
+let originalUser = null;
+
+document.addEventListener('DOMContentLoaded', async function() {
+  if (typeof api === 'undefined') {
+    setTimeout(() => {
+      if (typeof api !== 'undefined') {
+        checkAdminAndLoad();
+      }
+    }, 500);
+    return;
+  }
+  
+  checkAdminAndLoad();
+});
+
+async function checkAdminAndLoad() {
+  try {
+    const userResponse = await api.get('/members/me/');
+    const currentUser = userResponse.data;
+    
+    if (!currentUser.is_admin) {
+      alert('Only admins can access this page.');
+      window.location.href = '/dashboard/';
+      return;
+    }
+    
+    // Get user ID from URL
+    const pathParts = window.location.pathname.split('/');
+    userId = pathParts[pathParts.length - 2];
+    
+    if (!userId || isNaN(userId)) {
+      alert('Invalid user ID');
+      window.location.href = '/auth/admin/users/';
+      return;
+    }
+    
+    await loadUser();
+  } catch (error) {
+    console.error('Error checking admin:', error);
+    if (error.response?.status === 401) {
+      window.location.href = '/auth/login/';
+    }
+  }
+}
+
+async function loadUser() {
+  try {
+    const response = await api.get(`/auth/admin/users/${userId}/`);
+    const user = response.data;
+    originalUser = user;
+    
+    // Populate form
+    document.getElementById('name').value = user.name || '';
+    document.getElementById('email').value = user.email || '';
+    document.getElementById('phone').value = user.phone || '';
+    document.getElementById('role').value = user.is_admin ? 'admin' : 'member';
+    document.getElementById('is_active').checked = user.is_active;
+    
+    // Display current balance
+    const balance = parseFloat(user.balance || 0);
+    const balanceEl = document.getElementById('current-balance');
+    balanceEl.textContent = `₹${balance.toFixed(2)}`;
+    balanceEl.className = balance >= 0 ? 'font-semibold text-green-600' : 'font-semibold text-red-600';
+    
+  } catch (error) {
+    console.error('Error loading user:', error);
+    if (error.response?.status === 404) {
+      alert('User not found');
+      window.location.href = '/auth/admin/users/';
+    } else {
+      alert('Error loading user');
+    }
+  }
+}
+
+document.getElementById('edit-user-form').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  
+  // Clear previous errors
+  document.querySelectorAll('.text-red-500').forEach(el => el.classList.add('hidden'));
+  
+  // Get form data
+  const formData = {
+    name: document.getElementById('name').value.trim(),
+    phone: document.getElementById('phone').value.trim(),
+    is_admin: document.getElementById('role').value === 'admin',
+    is_active: document.getElementById('is_active').checked
+  };
+  
+  // Add password only if provided
+  const password = document.getElementById('password').value;
+  if (password) {
+    formData.password = password;
+  }
+  
+  // Client-side validation
+  let hasErrors = false;
+  
+  if (!formData.name) {
+    document.getElementById('name-error').textContent = 'Name is required';
+    document.getElementById('name-error').classList.remove('hidden');
+    hasErrors = true;
+  }
+  
+  // Password validation only if password is provided
+  if (password) {
+    if (password.length < 6) {
+      document.getElementById('password-error').textContent = 'Password must be at least 6 characters';
+      document.getElementById('password-error').classList.remove('hidden');
+      hasErrors = true;
+    }
+    
+    const confirmPassword = document.getElementById('confirm_password').value;
+    if (password !== confirmPassword) {
+      document.getElementById('confirm-password-error').textContent = 'Passwords do not match';
+      document.getElementById('confirm-password-error').classList.remove('hidden');
+      hasErrors = true;
+    }
+  }
+  
+  if (hasErrors) return;
+  
+  try {
+    // Show loading state
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const originalText = submitBtn.textContent;
+    submitBtn.textContent = 'Updating...';
+    submitBtn.disabled = true;
+    
+    await api.patch(`/auth/admin/users/${userId}/`, formData);
+    
+    api.showToast('User updated successfully!', 'success');
+    setTimeout(() => {
+      window.location.href = '/auth/admin/users/';
+    }, 1000);
+    
+  } catch (error) {
+    console.error('Error updating user:', error);
+    
+    // Handle specific field errors
+    if (error.response?.data) {
+      const errors = error.response.data;
+      if (errors.name) {
+        document.getElementById('name-error').textContent = errors.name[0];
+        document.getElementById('name-error').classList.remove('hidden');
+      }
+      if (errors.password) {
+        document.getElementById('password-error').textContent = errors.password[0];
+        document.getElementById('password-error').classList.remove('hidden');
+      }
+    } else {
+      api.showToast(error.response?.data?.detail || 'Error updating user', 'error');
+    }
+    
+    // Reset button state
+    submitBtn.textContent = originalText;
+    submitBtn.disabled = false;
+  }
+});
+
+// Real-time validation
+document.getElementById('confirm_password').addEventListener('input', function() {
+  const password = document.getElementById('password').value;
+  const confirmPassword = this.value;
+  const errorEl = document.getElementById('confirm-password-error');
+  
+  if (confirmPassword && password !== confirmPassword) {
+    errorEl.textContent = 'Passwords do not match';
+    errorEl.classList.remove('hidden');
+  } else {
+    errorEl.classList.add('hidden');
+  }
+});
+</script>
+{% endblock %}

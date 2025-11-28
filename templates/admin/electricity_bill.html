@@ -1,0 +1,332 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Electricity Bill Management - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/dashboard/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <!-- Admin Check -->
+  <div id="admin-check" class="hidden">
+    <div class="text-center py-8">
+      <span class="material-icons-outlined text-4xl text-red-400">admin_panel_settings</span>
+      <p class="text-red-500 mt-2">Admin access required</p>
+      <p class="text-gray-500 text-sm mt-1">You don't have permission to view this page</p>
+    </div>
+  </div>
+  
+  <!-- Admin Content -->
+  <div id="admin-content">
+    <!-- Header -->
+    <div class="glass-card mb-4">
+      <h2 class="text-xl font-semibold text-purple-600 mb-2">Electricity Bill Management</h2>
+      <p class="text-sm text-gray-600">Enter electricity bills and view history</p>
+    </div>
+    
+    <!-- Enter New Bill Section -->
+    <div class="glass-card mb-4">
+      <div class="flex items-center gap-2 mb-4">
+        <span class="material-icons-outlined text-yellow-500">bolt</span>
+        <h3 class="font-semibold text-gray-800">Enter New Bill</h3>
+      </div>
+      
+      <div id="pending-notification" class="hidden mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+        <p class="text-sm text-yellow-800">
+          <span class="material-icons-outlined align-middle text-base">info</span>
+          You have a pending electricity bill notification
+        </p>
+      </div>
+      
+      <form id="electricity-bill-form" class="space-y-3">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Bill Period</label>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="date" id="period-start-date" required
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm">
+            <input type="date" id="period-end-date" required
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm">
+          </div>
+          <p class="text-xs text-gray-500 mt-1">2-month billing period (e.g., Jan-Feb, Mar-Apr)</p>
+        </div>
+        
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Total Bill Amount (₹) *</label>
+          <input type="number" id="bill-amount" step="0.01" min="0.01" required
+                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                 placeholder="0.00">
+          <p class="text-xs text-gray-500 mt-1">Total electricity bill amount for this period</p>
+        </div>
+        
+        <button type="submit" class="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold hover:bg-purple-700 transition">
+          <span class="material-icons-outlined align-middle mr-2">save</span>
+          Enter Bill & Split Among Members
+        </button>
+      </form>
+    </div>
+    
+    <!-- Bill History -->
+    <div class="glass-card">
+      <div class="flex items-center gap-2 mb-4">
+        <span class="material-icons-outlined text-blue-500">history</span>
+        <h3 class="font-semibold text-gray-800">Bill History</h3>
+      </div>
+      
+      <div id="bills-list" class="space-y-3">
+        <!-- Bills will be loaded here -->
+        <div class="text-center py-4 text-gray-500">
+          <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-purple-600 mx-auto"></div>
+          <p class="mt-2 text-sm">Loading bills...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+  // Wait for api object to be available
+  if (typeof api === 'undefined') {
+    setTimeout(() => {
+      if (typeof api !== 'undefined') {
+        initializeElectricityBill();
+      } else {
+        console.error('API object not available');
+        alert('Failed to load application. Please refresh the page.');
+      }
+    }, 500);
+    return;
+  }
+  
+  initializeElectricityBill();
+});
+
+async function initializeElectricityBill() {
+  try {
+    // Check admin access
+    const userResponse = await api.get('/members/me/');
+    const userData = userResponse.data;
+    
+    if (!userData.is_admin) {
+      document.getElementById('admin-check').classList.remove('hidden');
+      document.getElementById('admin-content').classList.add('hidden');
+      return;
+    }
+    
+    // Load pending notifications
+    await loadPendingNotifications();
+    
+    // Load bill history
+    await loadBillHistory();
+    
+    // Set default period dates (current 2-month period)
+    setDefaultPeriodDates();
+    
+    // Handle form submission
+    document.getElementById('electricity-bill-form').addEventListener('submit', handleBillSubmit);
+    
+  } catch (error) {
+    console.error('Error:', error);
+    if (error.response?.status === 401 || error.response?.status === 403) {
+      window.location.href = '/auth/login/';
+    } else {
+      api.showToast('An error occurred. Please try again.', 'error');
+    }
+  }
+}
+
+async function loadPendingNotifications() {
+  try {
+    const response = await api.get('/recurring/electricity/pending/');
+    const data = response.data;
+    
+    if (data.has_pending && data.pending_bills.length > 0) {
+      document.getElementById('pending-notification').classList.remove('hidden');
+      // Set period dates from pending bill
+      const pendingBill = data.pending_bills[0];
+      if (pendingBill.period_start_date && pendingBill.period_end_date) {
+        document.getElementById('period-start-date').value = pendingBill.period_start_date;
+        document.getElementById('period-end-date').value = pendingBill.period_end_date;
+      }
+    }
+  } catch (error) {
+    console.error('Error loading pending notifications:', error);
+    // Don't show error for this - it's okay if there are no pending bills
+  }
+}
+
+async function loadBillHistory() {
+  try {
+    const response = await api.get('/recurring/electricity/history/');
+    const bills = response.data;
+    const billsList = document.getElementById('bills-list');
+    
+    if (bills.length === 0) {
+      billsList.innerHTML = `
+        <div class="text-center py-8 text-gray-500">
+          <span class="material-icons-outlined text-4xl mb-2">receipt_long</span>
+          <p>No electricity bills entered yet</p>
+        </div>
+      `;
+      return;
+    }
+    
+    billsList.innerHTML = bills.map(bill => `
+      <div class="bg-white p-4 rounded-lg border border-gray-200">
+        <div class="flex justify-between items-start mb-2">
+          <div>
+            <p class="font-semibold text-gray-800">${formatDate(bill.period_start_date)} - ${formatDate(bill.period_end_date)}</p>
+            <p class="text-xs text-gray-500">${getStatusBadge(bill.status)}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-lg font-bold text-purple-600">₹${parseFloat(bill.total_amount || 0).toFixed(2)}</p>
+            ${bill.expense_id ? `<a href="/expenses/edit/${bill.expense_id}/" class="text-xs text-blue-600 hover:underline">View Expense</a>` : ''}
+          </div>
+        </div>
+        ${bill.entered_by_name ? `
+          <div class="mt-2 pt-2 border-t border-gray-100">
+            <p class="text-xs text-gray-600">
+              Entered by ${bill.entered_by_name} on ${formatDateTime(bill.entered_at)}
+            </p>
+          </div>
+        ` : ''}
+      </div>
+    `).join('');
+    
+  } catch (error) {
+    console.error('Error loading bill history:', error);
+    document.getElementById('bills-list').innerHTML = `
+      <div class="text-center py-4 text-red-500">
+        <p>Error loading bill history</p>
+      </div>
+    `;
+  }
+}
+
+function setDefaultPeriodDates() {
+  // Get current date
+  const today = new Date();
+  const month = today.getMonth() + 1; // 1-12
+  const year = today.getFullYear();
+  
+  // Determine current 2-month period
+  let periodStart, periodEnd;
+  
+  if (month <= 2) {
+    periodStart = new Date(year, 0, 1); // Jan 1
+    periodEnd = new Date(year, 1, month === 2 ? (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28) : 28); // Feb 28/29
+  } else if (month <= 4) {
+    periodStart = new Date(year, 2, 1); // Mar 1
+    periodEnd = new Date(year, 3, 30); // Apr 30
+  } else if (month <= 6) {
+    periodStart = new Date(year, 4, 1); // May 1
+    periodEnd = new Date(year, 5, 30); // Jun 30
+  } else if (month <= 8) {
+    periodStart = new Date(year, 6, 1); // Jul 1
+    periodEnd = new Date(year, 7, 31); // Aug 31
+  } else if (month <= 10) {
+    periodStart = new Date(year, 8, 1); // Sep 1
+    periodEnd = new Date(year, 9, 31); // Oct 31
+  } else {
+    periodStart = new Date(year, 10, 1); // Nov 1
+    periodEnd = new Date(year, 11, 31); // Dec 31
+  }
+  
+  // Set default values if not already set
+  const startInput = document.getElementById('period-start-date');
+  const endInput = document.getElementById('period-end-date');
+  
+  if (!startInput.value) {
+    startInput.value = formatDateForInput(periodStart);
+  }
+  if (!endInput.value) {
+    endInput.value = formatDateForInput(periodEnd);
+  }
+}
+
+async function handleBillSubmit(e) {
+  e.preventDefault();
+  
+  const amount = document.getElementById('bill-amount').value;
+  const periodStart = document.getElementById('period-start-date').value;
+  const periodEnd = document.getElementById('period-end-date').value;
+  
+  if (!amount || parseFloat(amount) <= 0) {
+    api.showToast('Please enter a valid bill amount', 'error');
+    return;
+  }
+  
+  if (!periodStart || !periodEnd) {
+    api.showToast('Please select the billing period', 'error');
+    return;
+  }
+  
+  // Disable submit button
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  const originalText = submitBtn.innerHTML;
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<span class="material-icons-outlined align-middle mr-2 animate-spin">refresh</span> Processing...';
+  
+  try {
+    const response = await api.post('/recurring/electricity/enter/', {
+      amount: parseFloat(amount),
+      period_start_date: periodStart,
+      period_end_date: periodEnd
+    });
+    
+    const data = response.data;
+    
+    // Success
+    api.showToast(`Electricity bill entered successfully! Split among ${data.members_count} members. ₹${data.split_amount.toFixed(2)} per member.`, 'success');
+    
+    // Reset form
+    document.getElementById('electricity-bill-form').reset();
+    setDefaultPeriodDates();
+    
+    // Reload history
+    await loadBillHistory();
+    await loadPendingNotifications();
+    
+  } catch (error) {
+    console.error('Error:', error);
+    const errorMsg = error.response?.data?.error || error.message || 'An error occurred. Please try again.';
+    api.showToast(errorMsg, 'error');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = originalText;
+  }
+}
+
+function formatDate(dateString) {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function formatDateTime(dateTimeString) {
+  if (!dateTimeString) return '';
+  const date = new Date(dateTimeString);
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function formatDateForInput(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getStatusBadge(status) {
+  const badges = {
+    'pending': '<span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs">Pending</span>',
+    'entered': '<span class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">Entered</span>',
+    'processed': '<span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs">Processed</span>'
+  };
+  return badges[status] || status;
+}
+</script>
+
+{% endblock %}
+

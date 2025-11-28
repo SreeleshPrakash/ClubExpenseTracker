@@ -1,0 +1,1011 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Recurring Expenses - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/expenses/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <div class="glass-card mb-4">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-semibold text-purple-600">Recurring Expenses</h2>
+      <button id="add-recurring-btn" class="px-3 py-1 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 transition">
+        <span class="material-icons-outlined text-sm align-middle">add</span>
+        Add Rule
+      </button>
+    </div>
+    
+    <!-- Electricity Bill Note -->
+    <div class="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+      <p class="text-sm text-yellow-800">
+        <span class="material-icons-outlined align-middle text-base">info</span>
+        <strong>Note:</strong> Electricity bills are managed separately. Admin users can enter electricity bills from 
+        <a href="/auth/admin/recurring/electricity/" class="underline font-semibold">Electricity Bill Management</a>.
+      </p>
+    </div>
+    
+    <!-- Filter Tabs -->
+    <div class="flex flex-wrap gap-2 mb-4">
+      <button class="filter-btn px-3 py-1 rounded-full text-sm font-medium transition" data-filter="all">
+        All
+      </button>
+      <button class="filter-btn px-3 py-1 rounded-full text-sm font-medium transition" data-filter="active">
+        Active
+      </button>
+      <button class="filter-btn px-3 py-1 rounded-full text-sm font-medium transition" data-filter="paused">
+        Paused
+      </button>
+      <button class="filter-btn px-3 py-1 rounded-full text-sm font-medium transition" data-filter="completed">
+        Completed
+      </button>
+    </div>
+    
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-3 gap-2 mb-4">
+      <div class="bg-blue-50 p-2 rounded-lg text-center">
+        <p class="text-xs text-blue-600">Active</p>
+        <p class="text-lg font-semibold text-blue-700" id="active-count">0</p>
+      </div>
+      <div class="bg-yellow-50 p-2 rounded-lg text-center">
+        <p class="text-xs text-yellow-600">Paused</p>
+        <p class="text-lg font-semibold text-yellow-700" id="paused-count">0</p>
+      </div>
+      <div class="bg-green-50 p-2 rounded-lg text-center">
+        <p class="text-xs text-green-600">Completed</p>
+        <p class="text-lg font-semibold text-green-700" id="completed-count">0</p>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Recurring Rules List -->
+  <div id="recurring-container">
+    <div id="recurring-list" class="space-y-3">
+      <!-- Recurring rules will be loaded here -->
+    </div>
+    
+    <!-- Loading State -->
+    <div id="loading-state" class="hidden">
+      <div class="flex justify-center py-8">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+      </div>
+    </div>
+    
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden">
+      <div class="text-center py-8">
+        <span class="material-icons-outlined text-4xl text-gray-300">repeat</span>
+        <p class="text-gray-500 mt-2">No recurring expenses found</p>
+        <button onclick="document.getElementById('add-recurring-btn').click()" 
+                class="mt-2 text-purple-600 hover:text-purple-700 font-medium">
+          Create your first recurring expense
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Recurring Rule Modal -->
+<div id="recurring-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto">
+    <div class="p-4 border-b border-gray-200">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-semibold" id="modal-title">Add Recurring Expense</h3>
+        <button onclick="closeRecurringModal()" class="text-gray-400 hover:text-gray-600">
+          <span class="material-icons-outlined">close</span>
+        </button>
+      </div>
+    </div>
+    
+    <form id="recurring-form" class="p-4 space-y-4">
+      <input type="hidden" id="rule-id" name="id">
+      
+      <!-- Basic Info -->
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Expense Name</label>
+        <input type="text" id="expense-name" name="name" required
+               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+               placeholder="e.g., Monthly Rent, Water Bill">
+      </div>
+      
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+        <select id="category" name="category" required
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+          <option value="">Select category</option>
+        </select>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Amount</label>
+          <input type="number" id="amount" name="amount" step="0.01" min="0.01" required
+                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Currency</label>
+          <select id="currency" name="currency" 
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+            <option value="INR">₹ INR</option>
+            <option value="USD">$ USD</option>
+          </select>
+        </div>
+      </div>
+      
+      <!-- Schedule -->
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Frequency</label>
+        <select id="frequency" name="frequency" required
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Frequency Count</label>
+          <input type="number" id="frequency-count" name="frequency_count" min="1" value="1" required
+                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+          <p class="text-xs text-gray-500 mt-1">e.g., 2 = every 2 weeks if weekly</p>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+          <input type="date" id="start-date" name="start_date" required
+                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+        </div>
+      </div>
+      
+      <!-- Weekly Day Selector -->
+      <div id="weekly-day-section" class="hidden">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Day of Week</label>
+        <select id="weekly-day" name="weekly_day"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+          <option value="">Select day</option>
+          <option value="0">Monday</option>
+          <option value="1">Tuesday</option>
+          <option value="2">Wednesday</option>
+          <option value="3">Thursday</option>
+          <option value="4">Friday</option>
+          <option value="5">Saturday</option>
+          <option value="6">Sunday</option>
+        </select>
+      </div>
+      
+      <!-- Monthly Date Selector -->
+      <div id="monthly-date-section" class="hidden">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Date of Month</label>
+        <select id="monthly-date" name="monthly_date"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+          <option value="">Select date</option>
+          <option value="-1">Month End</option>
+          <option value="1">1st</option>
+          <option value="2">2nd</option>
+          <option value="3">3rd</option>
+          <option value="4">4th</option>
+          <option value="5">5th</option>
+          <option value="6">6th</option>
+          <option value="7">7th</option>
+          <option value="8">8th</option>
+          <option value="9">9th</option>
+          <option value="10">10th</option>
+          <option value="11">11th</option>
+          <option value="12">12th</option>
+          <option value="13">13th</option>
+          <option value="14">14th</option>
+          <option value="15">15th</option>
+          <option value="16">16th</option>
+          <option value="17">17th</option>
+          <option value="18">18th</option>
+          <option value="19">19th</option>
+          <option value="20">20th</option>
+          <option value="21">21st</option>
+          <option value="22">22nd</option>
+          <option value="23">23rd</option>
+          <option value="24">24th</option>
+          <option value="25">25th</option>
+          <option value="26">26th</option>
+          <option value="27">27th</option>
+          <option value="28">28th</option>
+        </select>
+      </div>
+      
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">End Date <span class="text-gray-500 text-xs">(Optional - leave empty for non-ending)</span></label>
+        <input type="date" id="end-date" name="end_date"
+               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+        <p class="text-xs text-gray-500 mt-1">If not set, the recurring expense will continue indefinitely</p>
+      </div>
+      
+      <!-- Payment Type -->
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Payment Type</label>
+        <select id="payment-type" name="payment_type" required
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+          <option value="fixed_person">Fixed Person</option>
+          <option value="rotate_members">Rotation</option>
+        </select>
+      </div>
+      
+      <!-- Fixed Person Section (Multiple Members) -->
+      <div id="fixed-person-section">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Fixed Members</label>
+        <div id="fixed-members-list" class="space-y-2 mb-2">
+          <!-- Selected members will be displayed here -->
+        </div>
+        <div class="flex gap-2">
+          <select id="fixed-person-select" 
+                  class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+            <option value="">Select member</option>
+          </select>
+          <button type="button" onclick="addFixedMember()" 
+                  class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition text-sm">
+            <span class="material-icons-outlined align-middle text-base">add</span>
+            Add
+          </button>
+        </div>
+        <p class="text-xs text-gray-500 mt-1">Select one or multiple members who will pay for this recurring expense</p>
+      </div>
+      
+      <!-- Rotate Among Members Section -->
+      <div id="rotate-members-section" class="hidden">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Number of Members at a Time</label>
+        <input type="number" id="rotation-member-count" name="rotation_member_count" min="1" 
+               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+        <p class="text-xs text-gray-500 mt-1">Number of members to rotate at a time</p>
+      </div>
+      
+      <!-- Additional Settings -->
+      <div>
+        <label class="flex items-center">
+          <input type="checkbox" id="auto-generate" name="auto_generate" checked
+                 class="mr-2 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+          <span class="text-sm text-gray-700">Auto-generate expenses</span>
+        </label>
+      </div>
+      
+      <div>
+        <label class="flex items-center">
+          <input type="checkbox" id="send-notifications" name="send_notifications" checked
+                 class="mr-2 rounded border-gray-300 text-purple-600 focus:ring-purple-500">
+          <span class="text-sm text-gray-700">Send notifications</span>
+        </label>
+      </div>
+      
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Notes (optional)</label>
+        <textarea id="notes" name="notes" rows="3"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  placeholder="Add any notes about this recurring expense..."></textarea>
+      </div>
+      
+      <!-- Form Actions -->
+      <div class="flex gap-2 pt-4 border-t border-gray-200">
+        <button type="button" onclick="closeRecurringModal()" 
+                class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+          Cancel
+        </button>
+        <button type="submit" 
+                class="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition">
+          Save Rule
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Rule Detail Modal -->
+<div id="rule-detail-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto">
+    <div class="p-4 border-b border-gray-200">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-semibold">Recurring Expense Details</h3>
+        <button onclick="closeRuleDetailModal()" class="text-gray-400 hover:text-gray-600">
+          <span class="material-icons-outlined">close</span>
+        </button>
+      </div>
+    </div>
+    <div id="rule-detail-content" class="p-4">
+      <!-- Rule details will be loaded here -->
+    </div>
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<script>
+let currentFilter = 'all';
+let allRecurringRules = [];
+let categories = [];
+let members = [];
+let rotationOrderCounter = 0;
+
+document.addEventListener('DOMContentLoaded', async function() {
+  if (typeof api === 'undefined') {
+    setTimeout(() => {
+      if (typeof api !== 'undefined') {
+        initializeRecurringExpenses();
+      }
+    }, 500);
+    return;
+  }
+  
+  initializeRecurringExpenses();
+});
+
+async function initializeRecurringExpenses() {
+  await loadData();
+  setupEventListeners();
+  loadRecurringRules();
+}
+
+async function loadData() {
+  try {
+    // Load categories
+    const categoriesResponse = await api.get('/expenses/categories/');
+    categories = categoriesResponse.data.results || categoriesResponse.data;
+    
+    // Load members
+    const membersResponse = await api.get('/members/');
+    members = membersResponse.data.results || membersResponse.data;
+    
+    // Populate category dropdown
+    const categorySelect = document.getElementById('category');
+    categories.forEach(category => {
+      const option = document.createElement('option');
+      option.value = category.id;
+      option.textContent = category.name;
+      categorySelect.appendChild(option);
+    });
+    
+    // Populate member dropdowns
+    populateMemberDropdowns();
+    
+  } catch (error) {
+    console.error('Error loading data:', error);
+  }
+}
+
+function populateMemberDropdowns() {
+  const fixedPersonSelect = document.getElementById('fixed-person-select');
+  
+  // Clear existing options
+  fixedPersonSelect.innerHTML = '<option value="">Select member</option>';
+  
+  members.forEach(member => {
+    const option = document.createElement('option');
+    option.value = member.id;
+    option.textContent = member.name || member.email;
+    fixedPersonSelect.appendChild(option);
+  });
+}
+
+function setupEventListeners() {
+  // Filter buttons
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      updateFilterButtons(this.dataset.filter);
+      currentFilter = this.dataset.filter;
+      filterAndRenderRules();
+    });
+  });
+  
+  // Add recurring button
+  document.getElementById('add-recurring-btn').addEventListener('click', () => {
+    openRecurringModal();
+  });
+  
+  // Form submission
+  document.getElementById('recurring-form').addEventListener('submit', handleRecurringFormSubmit);
+  
+  // Payment type change
+  document.getElementById('payment-type').addEventListener('change', function() {
+    updatePaymentSections(this.value);
+  });
+  
+  // Frequency change - show/hide day/date selectors
+  document.getElementById('frequency').addEventListener('change', function() {
+    updateFrequencySections(this.value);
+  });
+  
+  // Set default filter
+  document.querySelector('.filter-btn[data-filter="all"]').click();
+  
+  // Initialize frequency sections
+  updateFrequencySections(document.getElementById('frequency').value);
+}
+
+function updateFilterButtons(activeFilter) {
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    if (btn.dataset.filter === activeFilter) {
+      btn.classList.remove('bg-gray-200', 'text-gray-700');
+      btn.classList.add('bg-purple-600', 'text-white');
+    } else {
+      btn.classList.remove('bg-purple-600', 'text-white');
+      btn.classList.add('bg-gray-200', 'text-gray-700');
+    }
+  });
+}
+
+function updatePaymentSections(paymentType) {
+  const fixedPersonSection = document.getElementById('fixed-person-section');
+  const rotateMembersSection = document.getElementById('rotate-members-section');
+  
+  if (paymentType === 'fixed_person') {
+    fixedPersonSection.classList.remove('hidden');
+    rotateMembersSection.classList.add('hidden');
+  } else if (paymentType === 'rotate_members') {
+    fixedPersonSection.classList.add('hidden');
+    rotateMembersSection.classList.remove('hidden');
+  } else {
+    fixedPersonSection.classList.add('hidden');
+    rotateMembersSection.classList.add('hidden');
+  }
+}
+
+function updateFrequencySections(frequency) {
+  const weeklyDaySection = document.getElementById('weekly-day-section');
+  const monthlyDateSection = document.getElementById('monthly-date-section');
+  
+  if (frequency === 'weekly') {
+    weeklyDaySection.classList.remove('hidden');
+    monthlyDateSection.classList.add('hidden');
+  } else if (frequency === 'monthly') {
+    weeklyDaySection.classList.add('hidden');
+    monthlyDateSection.classList.remove('hidden');
+  } else {
+    weeklyDaySection.classList.add('hidden');
+    monthlyDateSection.classList.add('hidden');
+  }
+}
+
+let selectedFixedMembers = [];
+
+function addFixedMember() {
+  const select = document.getElementById('fixed-person-select');
+  const memberId = parseInt(select.value);
+  
+  if (!memberId) {
+    api.showToast('Please select a member', 'error');
+    return;
+  }
+  
+  // Check if already added
+  if (selectedFixedMembers.find(m => m.id === memberId)) {
+    api.showToast('Member already added', 'error');
+    return;
+  }
+  
+  // Find member data
+  const member = members.find(m => m.id === memberId);
+  if (!member) return;
+  
+  // Add to selected list
+  selectedFixedMembers.push(member);
+  
+  // Update UI
+  renderFixedMembersList();
+  
+  // Reset select
+  select.value = '';
+}
+
+function removeFixedMember(memberId) {
+  selectedFixedMembers = selectedFixedMembers.filter(m => m.id !== memberId);
+  renderFixedMembersList();
+}
+
+function renderFixedMembersList() {
+  const listContainer = document.getElementById('fixed-members-list');
+  listContainer.innerHTML = '';
+  
+  if (selectedFixedMembers.length === 0) {
+    listContainer.innerHTML = '<p class="text-sm text-gray-500">No members selected</p>';
+    return;
+  }
+  
+  selectedFixedMembers.forEach(member => {
+    const memberDiv = document.createElement('div');
+    memberDiv.className = 'flex items-center justify-between p-2 bg-gray-50 rounded-lg';
+    memberDiv.innerHTML = `
+      <span class="text-sm">${member.name || member.email}</span>
+      <button type="button" onclick="removeFixedMember(${member.id})" 
+              class="text-red-600 hover:text-red-800 transition">
+        <span class="material-icons-outlined text-base">delete</span>
+      </button>
+    `;
+    listContainer.appendChild(memberDiv);
+  });
+}
+
+async function loadRecurringRules() {
+  showLoadingState();
+  
+  try {
+    const response = await api.get('/recurring/rules/');
+    allRecurringRules = response.data.results || response.data;
+    
+    updateStats();
+    filterAndRenderRules();
+  } catch (error) {
+    console.error('Error loading recurring rules:', error);
+    showErrorState();
+  }
+}
+
+function filterAndRenderRules() {
+  let filtered = allRecurringRules;
+  
+  // Exclude electricity bills (handled separately)
+  filtered = filtered.filter(rule => rule.type !== 'electricity');
+  
+  if (currentFilter !== 'all') {
+    filtered = filtered.filter(rule => rule.status === currentFilter);
+  }
+  
+  renderRules(filtered);
+}
+
+function renderRules(rules) {
+  const listContainer = document.getElementById('recurring-list');
+  listContainer.innerHTML = '';
+  
+  if (rules.length === 0) {
+    showEmptyState();
+    return;
+  }
+  
+  // Sort by created_at (newest first)
+  rules.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  
+  rules.forEach(rule => {
+    const card = createRuleCard(rule);
+    listContainer.appendChild(card);
+  });
+}
+
+function createRuleCard(rule) {
+  const card = document.createElement('div');
+  card.className = `glass-card hover:shadow-lg transition-all`;
+  
+  const category = categories.find(c => c.id === rule.category);
+  const nextDate = rule.next_execution_date ? new Date(rule.next_execution_date).toLocaleDateString() : 'N/A';
+  const paymentTypeText = getPaymentTypeText(rule.payment_type || rule.rotation_type);
+  
+  card.innerHTML = `
+    <div class="p-4">
+      <div class="flex justify-between items-start mb-3">
+        <div class="flex-1">
+          <h3 class="font-semibold text-gray-800">${rule.name}</h3>
+          <p class="text-sm text-gray-600">${category ? category.name : 'Unknown Category'}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          ${getStatusBadge(rule.status)}
+          <div class="relative">
+            <button onclick="toggleRuleMenu(${rule.id})" class="text-gray-400 hover:text-gray-600">
+              <span class="material-icons-outlined">more_vert</span>
+            </button>
+            <div id="rule-menu-${rule.id}" class="hidden absolute right-0 mt-1 w-48 bg-white rounded-lg shadow-lg border border-gray-200 z-10">
+              <button onclick="viewRuleDetail(${rule.id})" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50">
+                <span class="material-icons-outlined text-sm align-middle mr-2">visibility</span>
+                View Details
+              </button>
+              <button onclick="editRule(${rule.id})" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50">
+                <span class="material-icons-outlined text-sm align-middle mr-2">edit</span>
+                Edit
+              </button>
+              <button onclick="toggleRuleStatus(${rule.id})" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50">
+                <span class="material-icons-outlined text-sm align-middle mr-2">${rule.status === 'active' ? 'pause' : 'play_arrow'}</span>
+                ${rule.status === 'active' ? 'Pause' : 'Resume'}
+              </button>
+              <button onclick="deleteRule(${rule.id})" class="w-full text-left px-4 py-2 text-sm hover:bg-gray-50 text-red-600">
+                <span class="material-icons-outlined text-sm align-middle mr-2">delete</span>
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-4 text-sm">
+        <div>
+          <p class="text-gray-500">Amount</p>
+          <p class="font-semibold">${rule.currency === 'INR' ? '₹' : '$'}${rule.amount}</p>
+        </div>
+        <div>
+          <p class="text-gray-500">Frequency</p>
+          <p class="font-semibold capitalize">${rule.frequency}</p>
+        </div>
+        <div>
+          <p class="text-gray-500">Next Date</p>
+          <p class="font-semibold">${nextDate}</p>
+        </div>
+        <div>
+          <p class="text-gray-500">Payment Type</p>
+          <p class="font-semibold">${getPaymentTypeText(rule.payment_type || rule.rotation_type)}</p>
+        </div>
+      </div>
+      
+      ${rule.notes ? `
+        <div class="mt-3 p-2 bg-gray-50 rounded text-sm text-gray-600">
+          ${rule.notes}
+        </div>
+      ` : ''}
+    </div>
+  `;
+  
+  return card;
+}
+
+function getStatusBadge(status) {
+  const badges = {
+    active: '<span class="px-2 py-1 bg-green-100 text-green-700 text-xs rounded-full">Active</span>',
+    paused: '<span class="px-2 py-1 bg-yellow-100 text-yellow-700 text-xs rounded-full">Paused</span>',
+    completed: '<span class="px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">Completed</span>'
+  };
+  return badges[status] || badges.active;
+}
+
+function getPaymentTypeText(type) {
+  const types = {
+    fixed_person: 'Fixed Person',
+    rotate_members: 'Rotate Among Members'
+  };
+  return types[type] || type;
+}
+
+function updateStats() {
+  const activeCount = allRecurringRules.filter(r => r.status === 'active').length;
+  const pausedCount = allRecurringRules.filter(r => r.status === 'paused').length;
+  const completedCount = allRecurringRules.filter(r => r.status === 'completed').length;
+  
+  document.getElementById('active-count').textContent = activeCount;
+  document.getElementById('paused-count').textContent = pausedCount;
+  document.getElementById('completed-count').textContent = completedCount;
+}
+
+function toggleRuleMenu(ruleId) {
+  const menu = document.getElementById(`rule-menu-${ruleId}`);
+  
+  // Close all other menus
+  document.querySelectorAll('[id^="rule-menu-"]').forEach(m => {
+    if (m.id !== `rule-menu-${ruleId}`) {
+      m.classList.add('hidden');
+    }
+  });
+  
+  menu.classList.toggle('hidden');
+  
+  // Close menu when clicking outside
+  setTimeout(() => {
+    document.addEventListener('click', function closeMenu(e) {
+      if (!e.target.closest(`#rule-menu-${ruleId}`) && !e.target.closest('button')) {
+        menu.classList.add('hidden');
+        document.removeEventListener('click', closeMenu);
+      }
+    });
+  }, 100);
+}
+
+function openRecurringModal(rule = null) {
+  const modal = document.getElementById('recurring-modal');
+  const form = document.getElementById('recurring-form');
+  const title = document.getElementById('modal-title');
+  
+  // Reset selected members
+  selectedFixedMembers = [];
+  
+  if (rule) {
+    // Edit mode
+    title.textContent = 'Edit Recurring Expense';
+    document.getElementById('rule-id').value = rule.id;
+    document.getElementById('expense-name').value = rule.title || rule.name;
+    document.getElementById('category').value = rule.category;
+    document.getElementById('amount').value = rule.amount;
+    document.getElementById('currency').value = rule.currency || 'INR';
+    document.getElementById('frequency').value = rule.frequency;
+    document.getElementById('frequency-count').value = rule.frequency_count || 1;
+    document.getElementById('start-date').value = rule.next_due_date || rule.start_date;
+    document.getElementById('end-date').value = rule.end_date || '';
+    document.getElementById('payment-type').value = rule.payment_type || 'fixed_person';
+    document.getElementById('weekly-day').value = rule.weekly_day !== null && rule.weekly_day !== undefined ? rule.weekly_day : '';
+    document.getElementById('monthly-date').value = rule.monthly_date !== null && rule.monthly_date !== undefined ? rule.monthly_date : '';
+    document.getElementById('rotation-member-count').value = rule.rotation_member_count || '';
+    document.getElementById('auto-generate').checked = rule.auto_generate !== false;
+    document.getElementById('send-notifications').checked = rule.send_notifications !== false;
+    document.getElementById('notes').value = rule.notes || '';
+    
+    // Update sections
+    updatePaymentSections(rule.payment_type || 'fixed_person');
+    updateFrequencySections(rule.frequency);
+    
+    // Load fixed members if payment type is fixed_person
+    if (rule.payment_type === 'fixed_person' && rule.fixed_members) {
+      selectedFixedMembers = rule.fixed_members.map(fm => ({
+        id: fm.member || fm.member_id,
+        name: fm.member_name,
+        email: fm.member_email
+      }));
+      renderFixedMembersList();
+    }
+  } else {
+    // Add mode
+    title.textContent = 'Add Recurring Expense';
+    form.reset();
+    document.getElementById('rule-id').value = '';
+    document.getElementById('frequency-count').value = 1;
+    document.getElementById('start-date').valueAsDate = new Date();
+    document.getElementById('payment-type').value = 'fixed_person';
+    updatePaymentSections('fixed_person');
+    updateFrequencySections('daily');
+    renderFixedMembersList();
+  }
+  
+  modal.classList.remove('hidden');
+}
+
+function closeRecurringModal() {
+  document.getElementById('recurring-modal').classList.add('hidden');
+  document.getElementById('recurring-form').reset();
+  selectedFixedMembers = [];
+  renderFixedMembersList();
+}
+
+async function handleRecurringFormSubmit(e) {
+  e.preventDefault();
+  
+  const formData = new FormData(e.target);
+  const ruleId = formData.get('id');
+  const isEdit = !!ruleId;
+  
+  const data = {
+    title: formData.get('name'),
+    category: parseInt(formData.get('category')),
+    amount: parseFloat(formData.get('amount')),
+    currency: formData.get('currency') || 'INR',
+    frequency: formData.get('frequency'),
+    frequency_count: parseInt(formData.get('frequency_count')) || 1,
+    next_due_date: formData.get('start_date'),
+    end_date: formData.get('end_date') || null,
+    payment_type: formData.get('payment_type'),
+    weekly_day: formData.get('weekly_day') ? parseInt(formData.get('weekly_day')) : null,
+    monthly_date: formData.get('monthly_date') ? parseInt(formData.get('monthly_date')) : null,
+    auto_generate: formData.get('auto_generate') === 'on',
+    send_notifications: formData.get('send_notifications') === 'on',
+    notes: formData.get('notes') || null
+  };
+  
+  // Add payment type specific data
+  if (data.payment_type === 'fixed_person') {
+    // Get selected fixed members
+    data.fixed_member_ids = selectedFixedMembers.map(m => m.id);
+  } else if (data.payment_type === 'rotate_members') {
+    const rotationCount = formData.get('rotation_member_count');
+    data.rotation_member_count = rotationCount ? parseInt(rotationCount) : null;
+  }
+  
+  try {
+    if (isEdit) {
+      await api.patch(`/recurring/rules/${ruleId}/`, data);
+      api.showToast('Recurring expense updated successfully', 'success');
+    } else {
+      await api.post('/recurring/rules/', data);
+      api.showToast('Recurring expense created successfully', 'success');
+    }
+    
+    closeRecurringModal();
+    loadRecurringRules();
+  } catch (error) {
+    console.error('Error saving recurring rule:', error);
+    api.showToast(error.response?.data?.detail || 'Error saving recurring expense', 'error');
+  }
+}
+
+function addRotationOrderItem(preselectedMemberId = null) {
+  const container = document.getElementById('rotation-order-list');
+  const itemId = rotationOrderCounter++;
+  
+  const itemDiv = document.createElement('div');
+  itemDiv.className = 'flex items-center gap-2';
+  itemDiv.id = `rotation-item-${itemId}`;
+  
+  itemDiv.innerHTML = `
+    <span class="text-sm text-gray-500 font-medium">${container.children.length + 1}.</span>
+    <select class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+      <option value="">Select member</option>
+    </select>
+    <button type="button" onclick="removeRotationOrderItem(${itemId})" 
+            class="p-2 text-red-600 hover:bg-red-50 rounded-lg transition">
+      <span class="material-icons-outlined text-sm">remove</span>
+    </button>
+  `;
+  
+  container.appendChild(itemDiv);
+  
+  // Populate member options
+  const select = itemDiv.querySelector('select');
+  members.forEach(member => {
+    const option = document.createElement('option');
+    option.value = member.id;
+    option.textContent = member.name || member.email;
+    select.appendChild(option);
+  });
+  
+  // Set preselected value if provided
+  if (preselectedMemberId) {
+    select.value = preselectedMemberId;
+  }
+}
+
+function removeRotationOrderItem(itemId) {
+  const item = document.getElementById(`rotation-item-${itemId}`);
+  if (item) {
+    item.remove();
+    // Update numbering
+    const container = document.getElementById('rotation-order-list');
+    Array.from(container.children).forEach((child, index) => {
+      const numberSpan = child.querySelector('span.font-medium');
+      if (numberSpan) {
+        numberSpan.textContent = `${index + 1}.`;
+      }
+    });
+  }
+}
+
+async function editRule(ruleId) {
+  const rule = allRecurringRules.find(r => r.id === ruleId);
+  if (rule) {
+    openRecurringModal(rule);
+  }
+  toggleRuleMenu(ruleId);
+}
+
+async function toggleRuleStatus(ruleId) {
+  const rule = allRecurringRules.find(r => r.id === ruleId);
+  if (!rule) return;
+  
+  const newStatus = rule.status === 'active' ? 'paused' : 'active';
+  
+  try {
+    await api.patch(`/recurring/rules/${ruleId}/`, { status: newStatus });
+    api.showToast(`Recurring expense ${newStatus === 'active' ? 'resumed' : 'paused'} successfully`, 'success');
+    loadRecurringRules();
+  } catch (error) {
+    console.error('Error toggling rule status:', error);
+    api.showToast('Error updating status', 'error');
+  }
+  
+  toggleRuleMenu(ruleId);
+}
+
+async function deleteRule(ruleId) {
+  if (!confirm('Are you sure you want to delete this recurring expense rule?')) return;
+  
+  try {
+    await api.delete(`/recurring/rules/${ruleId}/`);
+    api.showToast('Recurring expense deleted successfully', 'success');
+    loadRecurringRules();
+  } catch (error) {
+    console.error('Error deleting rule:', error);
+    api.showToast('Error deleting recurring expense', 'error');
+  }
+  
+  toggleRuleMenu(ruleId);
+}
+
+function viewRuleDetail(ruleId) {
+  const rule = allRecurringRules.find(r => r.id === ruleId);
+  if (!rule) return;
+  
+  const modal = document.getElementById('rule-detail-modal');
+  const content = document.getElementById('rule-detail-content');
+  
+  const category = categories.find(c => c.id === rule.category);
+  const paymentTypeText = getPaymentTypeText(rule.payment_type || rule.rotation_type);
+  
+  content.innerHTML = `
+    <div class="space-y-4">
+      <div>
+        <h4 class="font-semibold text-gray-800 text-lg">${rule.name}</h4>
+        <p class="text-sm text-gray-600">${category ? category.name : 'Unknown Category'}</p>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-4">
+        <div class="bg-gray-50 p-3 rounded-lg">
+          <p class="text-xs text-gray-500">Amount</p>
+          <p class="font-semibold">${rule.currency === 'INR' ? '₹' : '$'}${rule.amount}</p>
+        </div>
+        <div class="bg-gray-50 p-3 rounded-lg">
+          <p class="text-xs text-gray-500">Frequency</p>
+          <p class="font-semibold capitalize">${rule.frequency}</p>
+        </div>
+        <div class="bg-gray-50 p-3 rounded-lg">
+          <p class="text-xs text-gray-500">Status</p>
+          <div class="font-semibold">${getStatusBadge(rule.status)}</div>
+        </div>
+        <div class="bg-gray-50 p-3 rounded-lg">
+          <p class="text-xs text-gray-500">Rotation</p>
+          <p class="font-semibold">${paymentTypeText}</p>
+        </div>
+      </div>
+      
+      <div class="space-y-2">
+        <div class="flex justify-between">
+          <span class="text-sm text-gray-600">Start Date:</span>
+          <span class="text-sm font-medium">${new Date(rule.start_date).toLocaleDateString()}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-sm text-gray-600">End Date:</span>
+          <span class="text-sm font-medium">${rule.end_date ? new Date(rule.end_date).toLocaleDateString() : 'No end date'}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-sm text-gray-600">Next Execution:</span>
+          <span class="text-sm font-medium">${rule.next_execution_date ? new Date(rule.next_execution_date).toLocaleDateString() : 'N/A'}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-sm text-gray-600">Auto-generate:</span>
+          <span class="text-sm font-medium">${rule.auto_generate ? 'Yes' : 'No'}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-sm text-gray-600">Send Notifications:</span>
+          <span class="text-sm font-medium">${rule.send_notifications ? 'Yes' : 'No'}</span>
+        </div>
+      </div>
+      
+      ${rule.notes ? `
+        <div class="bg-gray-50 p-3 rounded-lg">
+          <p class="text-sm font-medium text-gray-700 mb-1">Notes:</p>
+          <p class="text-sm text-gray-600">${rule.notes}</p>
+        </div>
+      ` : ''}
+      
+      <div class="flex gap-2 pt-4 border-t border-gray-200">
+        <button onclick="closeRuleDetailModal(); editRule(${rule.id})" 
+                class="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition">
+          Edit Rule
+        </button>
+        <button onclick="closeRuleDetailModal()" 
+                class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+          Close
+        </button>
+      </div>
+    </div>
+  `;
+  
+  modal.classList.remove('hidden');
+  toggleRuleMenu(ruleId);
+}
+
+function closeRuleDetailModal() {
+  document.getElementById('rule-detail-modal').classList.add('hidden');
+}
+
+function showLoadingState() {
+  document.getElementById('loading-state').classList.remove('hidden');
+  document.getElementById('empty-state').classList.add('hidden');
+  document.getElementById('recurring-list').innerHTML = '';
+}
+
+function showEmptyState() {
+  document.getElementById('loading-state').classList.add('hidden');
+  document.getElementById('empty-state').classList.remove('hidden');
+  document.getElementById('recurring-list').innerHTML = '';
+}
+
+function showErrorState() {
+  document.getElementById('loading-state').classList.add('hidden');
+  document.getElementById('empty-state').classList.add('hidden');
+  document.getElementById('recurring-list').innerHTML = `
+    <div class="text-center py-8">
+      <span class="material-icons-outlined text-4xl text-red-400">error</span>
+      <p class="text-red-500 mt-2">Error loading recurring expenses</p>
+      <button onclick="loadRecurringRules()" class="mt-2 text-purple-600 hover:text-purple-700">
+        Retry
+      </button>
+    </div>
+  `;
+}
+</script>
+{% endblock %}

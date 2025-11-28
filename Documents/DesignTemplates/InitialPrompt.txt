@@ -1,0 +1,21 @@
+- Understand the Todo list @FINAL-CLEAN BUILD TODO LIST _V2.md  for building this entire application from scratch. From this Understand the entire backend requirements.
+
+- Understand the frontend design bluprint @ClubTrack-DesignUIUX.md  including the Style Guidelines. This file is generate for building the frontend using firebase studio as a different project.
+- But we are planning to create the entire project using Django MVT architecture.
+- So you need to convert this @ClubTrack-DesignUIUX.md to the Django MVT architecture by splitting to different modules and their seperate html templates with common CSS styling .
+
+- For the UIUX design: Please refer the files (html and images) saved in the "Documents/DesignTemplates" directory. Also make sure the design is maily focusing on the mobile screen responsiveness only.
+
+- From these two documents, You need to generate another Todo list "ApplicationBuildTodo.md" to build the complete appliction from scratch, Including backend, frontend templates and the API integration. 
+- Please generate the "ApplicationBuildTodo.md" file only in the 'Documents' folder in the project's root directory.
+
+-------------------
+
+
+- Understand the Todo list @FINAL-CLEAN BUILD TODO LIST _V2.md for building this entire application from scratch. From this Understand the entire backend requirements.
+- Understand the frontend design bluprint @ClubTrack-DesignUIUX.md including the Style Guidelines. This file is generate for building the frontend using firebase studio as a different project.
+ 
+- But we are planning to create the entire project using Django MVT architecture.
+- So you need to convert this @ClubTrack-DesignUIUX.md to the Django MVT architecture by splitting to different modules and their seperate html templates with common CSS styling .
+- For the UIUX design: Please refer the files (html and images) attached with this prompt. Also make sure the design is mainly focusing on the mobile screen responsiveness only.
+- From these two documents, You need to generate another Todo list "ApplicationBuildTodo.md" to build the complete appliction from scratch, Including backend, frontend templates and the API integration.

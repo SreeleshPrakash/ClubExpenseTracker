@@ -1,0 +1,474 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Category Management - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/dashboard/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <!-- Admin Check -->
+  <div id="admin-check" class="hidden">
+    <div class="text-center py-8">
+      <span class="material-icons-outlined text-4xl text-red-400">admin_panel_settings</span>
+      <p class="text-red-500 mt-2">Admin access required</p>
+      <p class="text-gray-500 text-sm mt-1">You don't have permission to view this page</p>
+    </div>
+  </div>
+  
+  <!-- Admin Content -->
+  <div id="admin-content">
+    <!-- Header with Stats -->
+    <div class="glass-card mb-4">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-xl font-semibold text-purple-600">Category Management</h2>
+        <button onclick="showAddCategoryForm()" class="px-4 py-2 bg-purple-600 text-white rounded-lg text-sm hover:bg-purple-700 transition">
+          <span class="material-icons-outlined align-middle mr-1 text-base">add</span>
+          Add Category
+        </button>
+      </div>
+      
+      <!-- Stats Cards -->
+      <div class="grid grid-cols-3 gap-2 mb-4">
+        <div class="bg-purple-50 p-2 rounded-lg text-center">
+          <p class="text-lg font-semibold text-purple-700" id="total-categories">0</p>
+          <p class="text-xs text-purple-600">Total</p>
+        </div>
+        <div class="bg-green-50 p-2 rounded-lg text-center">
+          <p class="text-lg font-semibold text-green-700" id="active-categories">0</p>
+          <p class="text-xs text-green-600">Active</p>
+        </div>
+        <div class="bg-blue-50 p-2 rounded-lg text-center">
+          <p class="text-lg font-semibold text-blue-700" id="categories-with-expenses">0</p>
+          <p class="text-xs text-blue-600">Used</p>
+        </div>
+      </div>
+      
+      <!-- Search and Filter -->
+      <div class="mb-4">
+        <div class="relative">
+          <span class="material-icons-outlined absolute left-3 top-2.5 text-gray-400 text-sm">search</span>
+          <input type="text" id="search-categories" placeholder="Search categories..." 
+                 class="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50">
+        </div>
+      </div>
+    </div>
+    
+    <!-- Categories List -->
+    <div id="categories-list" class="space-y-3">
+      <!-- Categories will be loaded here -->
+    </div>
+  </div>
+  
+  <!-- Loading State -->
+  <div id="loading-state" class="hidden">
+    <div class="flex justify-center py-8">
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Category Modal -->
+<div id="category-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-md w-full p-6">
+    <h3 class="text-lg font-semibold text-purple-600 mb-4" id="modal-title">Add Category</h3>
+    <form id="category-form">
+      <input type="hidden" id="category-id">
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Category Name *</label>
+        <input type="text" id="category-name" required 
+               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+               placeholder="e.g., Food, Transport, Entertainment">
+        <p class="text-xs text-gray-500 mt-1">Enter a descriptive name for the category</p>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Icon (Emoji) *</label>
+        <div class="flex gap-2">
+          <input type="text" id="category-icon" required maxlength="10"
+                 class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                 placeholder="💰">
+          <button type="button" onclick="showEmojiPicker()" class="px-3 py-2 bg-gray-100 border border-gray-300 rounded-lg hover:bg-gray-200">
+            <span class="material-icons-outlined text-sm">emoji_emotions</span>
+          </button>
+        </div>
+        <p class="text-xs text-gray-500 mt-1">Choose an emoji to represent this category</p>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Color *</label>
+        <div class="flex gap-2">
+          <input type="color" id="category-color" value="#673AB7"
+                 class="h-10 w-20 border border-gray-300 rounded-lg cursor-pointer">
+          <input type="text" id="color-hex" value="#673AB7" maxlength="7"
+                 class="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm"
+                 placeholder="#673AB7">
+        </div>
+        <p class="text-xs text-gray-500 mt-1">Select a color for the category</p>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Description</label>
+        <textarea id="category-description" rows="3"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  placeholder="Optional description for this category"></textarea>
+        <p class="text-xs text-gray-500 mt-1">Brief description of what this category includes</p>
+      </div>
+      
+      <div class="mb-4">
+        <label class="flex items-center">
+          <input type="checkbox" id="category-active" checked class="mr-2">
+          <span class="text-sm text-gray-700">Active</span>
+        </label>
+        <p class="text-xs text-gray-500 mt-1">Inactive categories won't be available for expense selection</p>
+      </div>
+      
+      <div class="flex gap-2">
+        <button type="submit" class="flex-1 bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700 transition">
+          <span class="material-icons-outlined align-middle mr-1 text-base">save</span>
+          Save Category
+        </button>
+        <button type="button" onclick="closeCategoryModal()" class="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 transition">
+          <span class="material-icons-outlined align-middle mr-1 text-base">cancel</span>
+          Cancel
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Emoji Picker Modal -->
+<div id="emoji-picker-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-sm w-full p-4">
+    <h3 class="text-lg font-semibold text-purple-600 mb-3">Choose Emoji</h3>
+    <div class="grid grid-cols-8 gap-1 mb-3" id="emoji-grid">
+      <!-- Emojis will be loaded here -->
+    </div>
+    <button onclick="closeEmojiPicker()" class="w-full bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 transition">
+      Cancel
+    </button>
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<script>
+let categoriesData = [];
+let filteredCategories = [];
+
+// Common emojis for categories
+const commonEmojis = [
+  '💰', '🍔', '🚗', '🏠', '🎮', '📱', '👕', '🎬', '📚', '💊',
+  '⚡', '💧', '🔥', '🌐', '✈️', '🏥', '🎓', '🏋️', '🛍️', '🎨',
+  '🍕', '☕', '🍷', '🥘', '🍱', '🧃', '🍰', '🍦', '🥤', '🍺',
+  '🚌', '🚇', '🚕', '🚲', '⛽', '🚙', '🏍️', '🛴', '🚁', '🚢',
+  '🏢', '🏡', '🏪', '🏨', '🏥', '🏫', '🏛️', '⛪', '🕌', '🕍'
+];
+
+document.addEventListener('DOMContentLoaded', async function() {
+  if (typeof api === 'undefined') {
+    setTimeout(() => {
+      if (typeof api !== 'undefined') {
+        initializeCategories();
+      }
+    }, 500);
+    return;
+  }
+  
+  initializeCategories();
+});
+
+async function initializeCategories() {
+  await checkAdminAccess();
+  setupEventListeners();
+  loadEmojiPicker();
+  await loadCategories();
+}
+
+async function checkAdminAccess() {
+  try {
+    const userResponse = await api.get('/members/me/');
+    const user = userResponse.data;
+    
+    if (!user.is_admin) {
+      document.getElementById('admin-check').classList.remove('hidden');
+      document.getElementById('admin-content').classList.add('hidden');
+      return false;
+    }
+    
+    document.getElementById('admin-check').classList.add('hidden');
+    document.getElementById('admin-content').classList.remove('hidden');
+    return true;
+  } catch (error) {
+    console.error('Error checking admin access:', error);
+    document.getElementById('admin-check').classList.remove('hidden');
+    document.getElementById('admin-content').classList.add('hidden');
+    return false;
+  }
+}
+
+function setupEventListeners() {
+  // Form submission
+  document.getElementById('category-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    await saveCategory();
+  });
+  
+  // Search functionality
+  document.getElementById('search-categories').addEventListener('input', function(e) {
+    filterCategories(e.target.value);
+  });
+  
+  // Color picker sync
+  document.getElementById('category-color').addEventListener('input', function(e) {
+    document.getElementById('color-hex').value = e.target.value;
+  });
+  
+  document.getElementById('color-hex').addEventListener('input', function(e) {
+    const value = e.target.value;
+    if (/^#[0-9A-F]{6}$/i.test(value)) {
+      document.getElementById('category-color').value = value;
+    }
+  });
+}
+
+function loadEmojiPicker() {
+  const emojiGrid = document.getElementById('emoji-grid');
+  emojiGrid.innerHTML = commonEmojis.map(emoji => 
+    `<button type="button" onclick="selectEmoji('${emoji}')" 
+             class="text-2xl p-1 hover:bg-gray-100 rounded transition">${emoji}</button>`
+  ).join('');
+}
+
+function showEmojiPicker() {
+  document.getElementById('emoji-picker-modal').classList.remove('hidden');
+}
+
+function closeEmojiPicker() {
+  document.getElementById('emoji-picker-modal').classList.add('hidden');
+}
+
+function selectEmoji(emoji) {
+  document.getElementById('category-icon').value = emoji;
+  closeEmojiPicker();
+}
+
+async function loadCategories() {
+  showLoadingState();
+  
+  try {
+    const response = await api.get('/expenses/categories/');
+    categoriesData = response.data.results || response.data;
+    filteredCategories = [...categoriesData];
+    
+    updateStats();
+    renderCategories();
+  } catch (error) {
+    console.error('Error loading categories:', error);
+    document.getElementById('categories-list').innerHTML = '<p class="text-center text-red-500 py-8">Error loading categories</p>';
+  } finally {
+    hideLoadingState();
+  }
+}
+
+function updateStats() {
+  const totalCategories = categoriesData.length;
+  const activeCategories = categoriesData.filter(cat => cat.active !== false).length;
+  const categoriesWithExpenses = categoriesData.filter(cat => cat.expense_count > 0).length;
+  
+  document.getElementById('total-categories').textContent = totalCategories;
+  document.getElementById('active-categories').textContent = activeCategories;
+  document.getElementById('categories-with-expenses').textContent = categoriesWithExpenses;
+}
+
+function filterCategories(searchTerm) {
+  const term = searchTerm.toLowerCase().trim();
+  
+  if (!term) {
+    filteredCategories = [...categoriesData];
+  } else {
+    filteredCategories = categoriesData.filter(cat => 
+      cat.name.toLowerCase().includes(term) ||
+      (cat.description && cat.description.toLowerCase().includes(term))
+    );
+  }
+  
+  renderCategories();
+}
+
+function renderCategories() {
+  const listContainer = document.getElementById('categories-list');
+  listContainer.innerHTML = '';
+  
+  if (filteredCategories.length === 0) {
+    listContainer.innerHTML = '<p class="text-center text-gray-500 py-8">No categories found</p>';
+    return;
+  }
+  
+  filteredCategories.forEach(cat => {
+    const card = document.createElement('div');
+    card.className = 'glass-card';
+    card.innerHTML = `
+      <div class="flex justify-between items-start">
+        <div class="flex items-start gap-3 flex-1">
+          <div class="text-3xl p-2 rounded-lg" style="background-color: ${cat.color || '#673AB7'}20;">
+            <span>${cat.icon || '💰'}</span>
+          </div>
+          <div class="flex-1">
+            <h3 class="font-semibold text-gray-800 flex items-center gap-2">
+              ${cat.name}
+              ${cat.active === false ? '<span class="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">Inactive</span>' : ''}
+            </h3>
+            ${cat.description ? `<p class="text-sm text-gray-600 mt-1">${cat.description}</p>` : ''}
+            <div class="flex items-center gap-4 mt-2 text-xs text-gray-500">
+              <span class="flex items-center gap-1">
+                <span class="material-icons-outlined text-sm">receipt</span>
+                ${cat.expense_count || 0} expenses
+              </span>
+              <span class="flex items-center gap-1">
+                <span class="material-icons-outlined text-sm">currency_rupee</span>
+                ${cat.total_amount || 0}
+              </span>
+              <span class="flex items-center gap-1">
+                <span class="material-icons-outlined text-sm">palette</span>
+                ${cat.color || '#673AB7'}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-1 ml-2">
+          <button onclick="editCategory(${cat.id})" 
+                  class="p-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"
+                  title="Edit">
+            <span class="material-icons-outlined text-sm">edit</span>
+          </button>
+          <button onclick="deleteCategory(${cat.id})" 
+                  class="p-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition"
+                  title="Delete">
+            <span class="material-icons-outlined text-sm">delete</span>
+          </button>
+        </div>
+      </div>
+    `;
+    listContainer.appendChild(card);
+  });
+}
+
+function showAddCategoryForm() {
+  resetCategoryForm();
+  document.getElementById('modal-title').textContent = 'Add Category';
+  document.getElementById('category-modal').classList.remove('hidden');
+}
+
+function editCategory(id) {
+  const category = categoriesData.find(cat => cat.id === id);
+  if (!category) return;
+  
+  document.getElementById('category-id').value = category.id;
+  document.getElementById('category-name').value = category.name || '';
+  document.getElementById('category-icon').value = category.icon || '💰';
+  document.getElementById('category-color').value = category.color || '#673AB7';
+  document.getElementById('color-hex').value = category.color || '#673AB7';
+  document.getElementById('category-description').value = category.description || '';
+  document.getElementById('category-active').checked = category.active !== false;
+  
+  document.getElementById('modal-title').textContent = 'Edit Category';
+  document.getElementById('category-modal').classList.remove('hidden');
+}
+
+function resetCategoryForm() {
+  document.getElementById('category-form').reset();
+  document.getElementById('category-id').value = '';
+  document.getElementById('category-icon').value = '💰';
+  document.getElementById('category-color').value = '#673AB7';
+  document.getElementById('color-hex').value = '#673AB7';
+  document.getElementById('category-active').checked = true;
+}
+
+function closeCategoryModal() {
+  document.getElementById('category-modal').classList.add('hidden');
+  resetCategoryForm();
+}
+
+async function saveCategory() {
+  const id = document.getElementById('category-id').value;
+  const data = {
+    name: document.getElementById('category-name').value.trim(),
+    icon: document.getElementById('category-icon').value.trim(),
+    color: document.getElementById('category-color').value,
+    description: document.getElementById('category-description').value.trim(),
+    active: document.getElementById('category-active').checked
+  };
+  
+  // Validation
+  if (!data.name) {
+    api.showToast('Category name is required', 'error');
+    return;
+  }
+  
+  if (!data.icon) {
+    api.showToast('Category icon is required', 'error');
+    return;
+  }
+  
+  if (!data.color || !/^#[0-9A-F]{6}$/i.test(data.color)) {
+    api.showToast('Valid color is required', 'error');
+    return;
+  }
+  
+  try {
+    if (id) {
+      await api.patch(`/expenses/categories/${id}/`, data);
+      api.showToast('Category updated successfully', 'success');
+    } else {
+      await api.post('/expenses/categories/', data);
+      api.showToast('Category created successfully', 'success');
+    }
+    closeCategoryModal();
+    await loadCategories();
+  } catch (error) {
+    console.error('Error saving category:', error);
+    const errorMessage = error.response?.data?.detail || 
+                        (error.response?.data && Object.values(error.response.data)[0]) ||
+                        'Error saving category';
+    api.showToast(errorMessage, 'error');
+  }
+}
+
+async function deleteCategory(id) {
+  const category = categoriesData.find(cat => cat.id === id);
+  if (!category) return;
+  
+  const hasExpenses = category.expense_count > 0;
+  const confirmMessage = hasExpenses 
+    ? `Are you sure you want to delete "${category.name}"? This category has ${category.expense_count} expenses associated with it.`
+    : `Are you sure you want to delete "${category.name}"?`;
+  
+  if (!confirm(confirmMessage)) {
+    return;
+  }
+  
+  try {
+    await api.delete(`/expenses/categories/${id}/`);
+    api.showToast('Category deleted successfully', 'success');
+    await loadCategories();
+  } catch (error) {
+    console.error('Error deleting category:', error);
+    const errorMessage = error.response?.data?.detail || 'Error deleting category';
+    api.showToast(errorMessage, 'error');
+  }
+}
+
+function showLoadingState() {
+  document.getElementById('loading-state').classList.remove('hidden');
+  document.getElementById('admin-content').style.opacity = '0.5';
+}
+
+function hideLoadingState() {
+  document.getElementById('loading-state').classList.add('hidden');
+  document.getElementById('admin-content').style.opacity = '1';
+}
+</script>
+{% endblock %}
+

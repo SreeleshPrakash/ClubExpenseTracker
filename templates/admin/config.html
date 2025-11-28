@@ -1,0 +1,358 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Configuration - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/dashboard/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <!-- Admin Check -->
+  <div id="admin-check" class="hidden">
+    <div class="text-center py-8">
+      <span class="material-icons-outlined text-4xl text-red-400">admin_panel_settings</span>
+      <p class="text-red-500 mt-2">Admin access required</p>
+      <p class="text-gray-500 text-sm mt-1">You don't have permission to view this page</p>
+    </div>
+  </div>
+  
+  <!-- Admin Content -->
+  <div id="admin-content">
+    <!-- Header -->
+    <div class="glass-card mb-4">
+      <h2 class="text-xl font-semibold text-purple-600 mb-2">System Configuration</h2>
+      <p class="text-sm text-gray-600">Manage system-wide settings and parameters</p>
+    </div>
+    
+    <!-- Configuration Sections -->
+    <div class="space-y-4">
+      <!-- Water Settings -->
+      <div class="glass-card">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="material-icons-outlined text-blue-500">water_drop</span>
+          <h3 class="font-semibold text-gray-800">Water Settings</h3>
+        </div>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Water Expense Per Month (₹)</label>
+            <input type="number" id="water_expense_per_month" step="0.01" min="0" 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                   placeholder="0.00">
+            <p class="text-xs text-gray-500 mt-1">Monthly water expense amount to be split among members</p>
+          </div>
+          
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Water Billing Date</label>
+            <input type="date" id="water_billing_date" 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+            <p class="text-xs text-gray-500 mt-1">Date when water bill is generated each month</p>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Room Rent Settings -->
+      <div class="glass-card">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="material-icons-outlined text-green-500">home</span>
+          <h3 class="font-semibold text-gray-800">Room Rent Settings</h3>
+        </div>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Room Rent Amount (₹)</label>
+            <input type="number" id="room_rent_amount" step="0.01" min="0" 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                   placeholder="0.00">
+            <p class="text-xs text-gray-500 mt-1">Monthly room rent amount to be split among members</p>
+          </div>
+          
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Room Rent Date</label>
+            <input type="date" id="room_rent_date" 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+            <p class="text-xs text-gray-500 mt-1">Date when room rent is due each month</p>
+          </div>
+          
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Room Rent Due Date</label>
+            <input type="date" id="room_rent_due_date" 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+            <p class="text-xs text-gray-500 mt-1">Last date to pay room rent without penalty</p>
+          </div>
+        </div>
+      </div>
+      
+      <!-- System Settings -->
+      <div class="glass-card">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="material-icons-outlined text-purple-500">settings</span>
+          <h3 class="font-semibold text-gray-800">System Settings</h3>
+        </div>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Number of Users</label>
+            <input type="number" id="number_of_users" min="1" 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                   placeholder="1">
+            <p class="text-xs text-gray-500 mt-1">Total number of members in the club</p>
+          </div>
+          
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Default Currency</label>
+            <select id="default_currency" 
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+              <option value="INR">Indian Rupee (₹)</option>
+              <option value="USD">US Dollar ($)</option>
+              <option value="EUR">Euro (€)</option>
+              <option value="GBP">British Pound (£)</option>
+            </select>
+            <p class="text-xs text-gray-500 mt-1">Default currency for all transactions</p>
+          </div>
+          
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Expense Approval Required</label>
+            <label class="flex items-center">
+              <input type="checkbox" id="expense_approval_required" class="mr-2">
+              <span class="text-sm text-gray-700">Require admin approval for expenses above threshold</span>
+            </label>
+          </div>
+          
+          <div id="approval_threshold_section" class="hidden">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Approval Threshold (₹)</label>
+            <input type="number" id="approval_threshold" step="0.01" min="0" 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                   placeholder="0.00">
+            <p class="text-xs text-gray-500 mt-1">Expenses above this amount require admin approval</p>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Notification Settings -->
+      <div class="glass-card">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="material-icons-outlined text-orange-500">notifications</span>
+          <h3 class="font-semibold text-gray-800">Notification Settings</h3>
+        </div>
+        
+        <div class="space-y-3">
+          <div>
+            <label class="flex items-center">
+              <input type="checkbox" id="email_notifications" class="mr-2">
+              <span class="text-sm text-gray-700">Enable email notifications</span>
+            </label>
+          </div>
+          
+          <div>
+            <label class="flex items-center">
+              <input type="checkbox" id="settlement_reminders" class="mr-2">
+              <span class="text-sm text-gray-700">Send settlement reminders</span>
+            </label>
+          </div>
+          
+          <div>
+            <label class="flex items-center">
+              <input type="checkbox" id="monthly_reports" class="mr-2">
+              <span class="text-sm text-gray-700">Send monthly expense reports</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Save Button -->
+      <div class="glass-card">
+        <button type="button" onclick="saveConfiguration()" 
+                class="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold hover:bg-purple-700 transition">
+          <span class="material-icons-outlined align-middle mr-2">save</span>
+          Save Configuration
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Loading State -->
+  <div id="loading-state" class="hidden">
+    <div class="flex justify-center py-8">
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+    </div>
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+  if (typeof api === 'undefined') {
+    setTimeout(() => {
+      if (typeof api !== 'undefined') {
+        initializeConfig();
+      }
+    }, 500);
+    return;
+  }
+  
+  initializeConfig();
+});
+
+async function initializeConfig() {
+  await checkAdminAccess();
+  setupEventListeners();
+  await loadConfiguration();
+}
+
+async function checkAdminAccess() {
+  try {
+    const userResponse = await api.get('/members/me/');
+    const user = userResponse.data;
+    
+    if (!user.is_admin) {
+      document.getElementById('admin-check').classList.remove('hidden');
+      document.getElementById('admin-content').classList.add('hidden');
+      return false;
+    }
+    
+    document.getElementById('admin-check').classList.add('hidden');
+    document.getElementById('admin-content').classList.remove('hidden');
+    return true;
+  } catch (error) {
+    console.error('Error checking admin access:', error);
+    document.getElementById('admin-check').classList.remove('hidden');
+    document.getElementById('admin-content').classList.add('hidden');
+    return false;
+  }
+}
+
+function setupEventListeners() {
+  // Approval requirement toggle
+  document.getElementById('expense_approval_required').addEventListener('change', function(e) {
+    const thresholdSection = document.getElementById('approval_threshold_section');
+    if (e.target.checked) {
+      thresholdSection.classList.remove('hidden');
+    } else {
+      thresholdSection.classList.add('hidden');
+    }
+  });
+}
+
+async function loadConfiguration() {
+  showLoadingState();
+  
+  try {
+    const response = await api.get('/admin/config/settings/');
+    const config = response.data;
+    
+    // Water Settings
+    if (config.water_expense_per_month) {
+      document.getElementById('water_expense_per_month').value = config.water_expense_per_month;
+    }
+    if (config.water_billing_date) {
+      document.getElementById('water_billing_date').value = config.water_billing_date;
+    }
+    
+    // Room Rent Settings
+    if (config.room_rent_amount) {
+      document.getElementById('room_rent_amount').value = config.room_rent_amount;
+    }
+    if (config.room_rent_date) {
+      document.getElementById('room_rent_date').value = config.room_rent_date;
+    }
+    if (config.room_rent_due_date) {
+      document.getElementById('room_rent_due_date').value = config.room_rent_due_date;
+    }
+    
+    // System Settings
+    if (config.number_of_users) {
+      document.getElementById('number_of_users').value = config.number_of_users;
+    }
+    if (config.default_currency) {
+      document.getElementById('default_currency').value = config.default_currency;
+    }
+    if (config.expense_approval_required) {
+      document.getElementById('expense_approval_required').checked = config.expense_approval_required;
+      document.getElementById('approval_threshold_section').classList.remove('hidden');
+    }
+    if (config.approval_threshold) {
+      document.getElementById('approval_threshold').value = config.approval_threshold;
+    }
+    
+    // Notification Settings
+    if (config.email_notifications) {
+      document.getElementById('email_notifications').checked = config.email_notifications;
+    }
+    if (config.settlement_reminders) {
+      document.getElementById('settlement_reminders').checked = config.settlement_reminders;
+    }
+    if (config.monthly_reports) {
+      document.getElementById('monthly_reports').checked = config.monthly_reports;
+    }
+  } catch (error) {
+    console.error('Error loading configuration:', error);
+    api.showToast('Error loading configuration', 'error');
+  } finally {
+    hideLoadingState();
+  }
+}
+
+async function saveConfiguration() {
+  // Validation
+  const numberOfUsers = document.getElementById('number_of_users').value;
+  if (!numberOfUsers || numberOfUsers < 1) {
+    api.showToast('Number of users must be at least 1', 'error');
+    return;
+  }
+  
+  const approvalRequired = document.getElementById('expense_approval_required').checked;
+  const threshold = document.getElementById('approval_threshold').value;
+  
+  if (approvalRequired && (!threshold || threshold < 0)) {
+    api.showToast('Approval threshold must be a valid amount', 'error');
+    return;
+  }
+  
+  const data = {
+    // Water Settings
+    water_expense_per_month: document.getElementById('water_expense_per_month').value || 0,
+    water_billing_date: document.getElementById('water_billing_date').value,
+    
+    // Room Rent Settings
+    room_rent_amount: document.getElementById('room_rent_amount').value || 0,
+    room_rent_date: document.getElementById('room_rent_date').value,
+    room_rent_due_date: document.getElementById('room_rent_due_date').value,
+    
+    // System Settings
+    number_of_users: numberOfUsers,
+    default_currency: document.getElementById('default_currency').value,
+    expense_approval_required: approvalRequired,
+    approval_threshold: approvalRequired ? threshold : 0,
+    
+    // Notification Settings
+    email_notifications: document.getElementById('email_notifications').checked,
+    settlement_reminders: document.getElementById('settlement_reminders').checked,
+    monthly_reports: document.getElementById('monthly_reports').checked
+  };
+  
+  try {
+    await api.patch('/admin/config/settings/', data);
+    api.showToast('Configuration saved successfully', 'success');
+  } catch (error) {
+    console.error('Error saving configuration:', error);
+    const errorMessage = error.response?.data?.detail || 
+                        (error.response?.data && Object.values(error.response.data)[0]) ||
+                        'Error saving configuration';
+    api.showToast(errorMessage, 'error');
+  }
+}
+
+function showLoadingState() {
+  document.getElementById('loading-state').classList.remove('hidden');
+  document.getElementById('admin-content').style.opacity = '0.5';
+}
+
+function hideLoadingState() {
+  document.getElementById('loading-state').classList.add('hidden');
+  document.getElementById('admin-content').style.opacity = '1';
+}
+</script>
+{% endblock %}
+

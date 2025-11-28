@@ -1,0 +1,446 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Expenses - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/dashboard/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <!-- Filters Section -->
+  <div class="glass-card mb-4">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-semibold text-purple-600">Recent Expenses</h2>
+      <a href="{% url 'recurring-expenses' %}"
+        class="px-3 py-1 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 transition">
+        <span class="material-icons-outlined text-sm align-middle">repeat</span>
+        Recurring
+      </a>
+    </div>
+
+    <!-- Date Range Filters -->
+    <div class="grid grid-cols-2 gap-3 mb-4">
+      <div>
+        <label class="block text-xs font-medium text-gray-700 mb-1">From Date</label>
+        <input type="date" id="date-from" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-700 mb-1">To Date</label>
+        <input type="date" id="date-to" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50">
+      </div>
+    </div>
+
+    <!-- Filter Toggle -->
+    <div class="flex items-center justify-between">
+      <label class="text-sm font-medium text-gray-700">Show only my expenses</label>
+      <label class="relative inline-flex items-center cursor-pointer">
+        <input type="checkbox" id="filter-me" class="sr-only peer">
+        <div
+          class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600">
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <div id="expenses-list" class="space-y-3">
+    <!-- Expenses will be loaded here -->
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<!-- Expense Detail Modal -->
+<div id="expense-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+    <div class="sticky top-0 bg-white border-b px-4 py-3 flex justify-between items-center">
+      <h3 class="text-lg font-semibold text-purple-600" id="modal-title">Expense Details</h3>
+      <button id="close-modal" class="text-gray-500 hover:text-gray-700">
+        <span class="material-icons-outlined">close</span>
+      </button>
+    </div>
+    <div class="p-4" id="modal-content">
+      <!-- Content loaded dynamically -->
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentUser = null;
+
+  // Set default dates (first day of current month to today)
+  function setDefaultDates() {
+    const today = new Date();
+    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+
+    document.getElementById('date-from').value = firstDay.toISOString().split('T')[0];
+    document.getElementById('date-to').value = today.toISOString().split('T')[0];
+  }
+
+  // Format date to DD-MM-YYYY
+  function formatDate(dateString) {
+    const date = new Date(dateString);
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}-${month}-${year}`;
+  }
+
+  // Load expenses with filters
+  async function loadExpenses() {
+    try {
+      const dateFrom = document.getElementById('date-from').value;
+      const dateTo = document.getElementById('date-to').value;
+      const filterMe = document.getElementById('filter-me').checked;
+
+      let url = '/expenses/expenses/?';
+      if (dateFrom) url += `date_from=${dateFrom}&`;
+      if (dateTo) url += `date_to=${dateTo}&`;
+      if (filterMe && currentUser) url += `member=${currentUser.id}&`;
+
+      const response = await api.get(url);
+      const expenses = response.data.results || response.data;
+
+      const listContainer = document.getElementById('expenses-list');
+      listContainer.innerHTML = '';
+
+      if (expenses.length === 0) {
+        listContainer.innerHTML = '<p class="text-center text-gray-500 py-8">No expenses found</p>';
+        return;
+      }
+
+      expenses.forEach(expense => {
+        const card = document.createElement('div');
+        card.className = 'glass-card cursor-pointer hover:shadow-lg transition';
+        card.onclick = () => showExpenseDetails(expense);
+        card.innerHTML = `
+        <div class="flex justify-between items-center">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">${expense.category_icon || '💰'}</span>
+            <div>
+              <h3 class="font-semibold text-gray-800">${expense.title}</h3>
+              <p class="text-sm text-gray-500">${expense.paid_by_name || expense.paid_by_email} • ${formatDate(expense.date)}</p>
+            </div>
+          </div>
+          <div class="text-right">
+            <p class="text-lg font-semibold text-purple-600">₹${parseFloat(expense.total_amount).toFixed(2)}</p>
+          </div>
+        </div>
+      `;
+        listContainer.appendChild(card);
+      });
+    } catch (error) {
+      console.error('Error loading expenses:', error);
+      document.getElementById('expenses-list').innerHTML = '<p class="text-center text-red-500 py-8">Error loading expenses</p>';
+    }
+  }
+
+  // Show expense details modal
+  async function showExpenseDetails(expense) {
+    // Fetch full expense details with payers and shares
+    try {
+      const response = await api.get(`/expenses/expenses/${expense.id}/`);
+      const fullExpense = response.data;
+
+      const modal = document.getElementById('expense-modal');
+      const modalContent = document.getElementById('modal-content');
+      const modalTitle = document.getElementById('modal-title');
+
+      modalTitle.textContent = fullExpense.title;
+
+      let payersHtml = '';
+      if (fullExpense.payers && fullExpense.payers.length > 0) {
+        payersHtml = '<div class="mb-4"><h4 class="font-semibold text-purple-600 mb-2">Paid By:</h4><div class="space-y-2">';
+        fullExpense.payers.forEach(payer => {
+          payersHtml += `
+          <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+            <span class="text-sm">${payer.user_name || payer.user_email}</span>
+            <span class="font-semibold text-purple-600">₹${parseFloat(payer.amount).toFixed(2)}</span>
+          </div>
+        `;
+        });
+        payersHtml += '</div></div>';
+      } else {
+        // Fallback to paid_by
+        payersHtml = `
+        <div class="mb-4">
+          <h4 class="font-semibold text-purple-600 mb-2">Paid By:</h4>
+          <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+            <span class="text-sm">${fullExpense.paid_by_name || fullExpense.paid_by_email}</span>
+            <span class="font-semibold text-purple-600">₹${parseFloat(fullExpense.total_amount).toFixed(2)}</span>
+          </div>
+        </div>
+      `;
+      }
+
+      let sharesHtml = '';
+      if (fullExpense.shares && fullExpense.shares.length > 0) {
+        sharesHtml = '<div class="mb-4"><h4 class="font-semibold text-purple-600 mb-2">Split Among:</h4><div class="space-y-2">';
+        fullExpense.shares.forEach(share => {
+          const isCurrentUser = currentUser && share.member === currentUser.id;
+          sharesHtml += `
+          <div class="flex justify-between items-center p-2 bg-gray-50 rounded ${isCurrentUser ? 'border-2 border-purple-300' : ''}">
+            <div>
+              <span class="text-sm font-medium">${share.member_name || share.member_email}</span>
+              ${isCurrentUser ? '<span class="ml-2 text-xs text-purple-600">(You)</span>' : ''}
+            </div>
+            <span class="font-semibold text-gray-700">₹${parseFloat(share.share_amount).toFixed(2)}</span>
+          </div>
+        `;
+        });
+        sharesHtml += '</div></div>';
+      }
+
+      // Calculate who owes whom - show clear debtor-creditor relationships
+      let debtsHtml = '';
+      if (fullExpense.payers && fullExpense.shares) {
+        const payerMap = new Map();
+        fullExpense.payers.forEach(p => payerMap.set(p.user, parseFloat(p.amount)));
+
+        const shareMap = new Map();
+        fullExpense.shares.forEach(s => {
+          const current = shareMap.get(s.member) || 0;
+          shareMap.set(s.member, current + parseFloat(s.share_amount));
+        });
+
+        // Calculate net for each person
+        const netMap = new Map();
+        const memberNames = new Map();
+
+        // Get all unique members (payers + shares)
+        const allMembers = new Set([...payerMap.keys(), ...shareMap.keys()]);
+
+        allMembers.forEach(memberId => {
+          const paid = payerMap.get(memberId) || 0;
+          const share = shareMap.get(memberId) || 0;
+          const net = paid - share; // Positive = they paid more (owed money), Negative = they owe
+
+          if (net !== 0) {
+            netMap.set(memberId, net);
+            // Get member name
+            const shareEntry = fullExpense.shares.find(s => s.member === memberId);
+            const payerEntry = fullExpense.payers.find(p => p.user === memberId);
+            const name = shareEntry?.member_name || shareEntry?.member_email ||
+              payerEntry?.user_name || payerEntry?.user_email || 'Unknown';
+            memberNames.set(memberId, name);
+          }
+        });
+
+        // Build debtor-creditor pairs
+        const creditors = [];
+        const debtors = [];
+
+        netMap.forEach((net, memberId) => {
+          if (net > 0) {
+            creditors.push({ id: memberId, name: memberNames.get(memberId), amount: net });
+          } else {
+            debtors.push({ id: memberId, name: memberNames.get(memberId), amount: Math.abs(net) });
+          }
+        });
+
+        // Match debtors to creditors - properly distribute debts
+        if (creditors.length > 0 && debtors.length > 0) {
+          debtsHtml = '<div class="mb-4"><h4 class="font-semibold text-purple-600 mb-2">Debts & Credits:</h4><div class="space-y-2">';
+
+          // Create a copy of arrays for processing
+          const remainingCreditors = [...creditors];
+          const remainingDebtors = [...debtors];
+
+          // Match each debtor to creditors
+          remainingDebtors.forEach(debtor => {
+            let remainingDebt = debtor.amount;
+
+            // Distribute debt among creditors
+            for (let i = 0; i < remainingCreditors.length && remainingDebt > 0.01; i++) {
+              const creditor = remainingCreditors[i];
+              if (creditor.amount > 0.01) {
+                const debtAmount = Math.min(remainingDebt, creditor.amount);
+
+                debtsHtml += `
+                <div class="flex justify-between items-center p-2 rounded bg-red-50">
+                  <span class="text-sm"><strong>${debtor.name}</strong> owes <strong>${creditor.name}</strong></span>
+                  <span class="font-semibold text-red-600">₹${debtAmount.toFixed(2)}</span>
+                </div>
+              `;
+
+                remainingDebt -= debtAmount;
+                creditor.amount -= debtAmount;
+              }
+            }
+          });
+
+          // Show any remaining credit (if creditors were not fully matched)
+          remainingCreditors.forEach(creditor => {
+            if (creditor.amount > 0.01) {
+              debtsHtml += `
+              <div class="flex justify-between items-center p-2 rounded bg-green-50">
+                <span class="text-sm"><strong>${creditor.name}</strong> is owed</span>
+                <span class="font-semibold text-green-600">₹${creditor.amount.toFixed(2)}</span>
+              </div>
+            `;
+            }
+          });
+
+          debtsHtml += '</div></div>';
+        } else if (creditors.length > 0) {
+          // Only creditors, no debtors
+          debtsHtml = '<div class="mb-4"><h4 class="font-semibold text-purple-600 mb-2">Credits:</h4><div class="space-y-2">';
+          creditors.forEach(creditor => {
+            debtsHtml += `
+            <div class="flex justify-between items-center p-2 rounded bg-green-50">
+              <span class="text-sm"><strong>${creditor.name}</strong> is owed</span>
+              <span class="font-semibold text-green-600">₹${creditor.amount.toFixed(2)}</span>
+            </div>
+          `;
+          });
+          debtsHtml += '</div></div>';
+        }
+      }
+
+      // Check if user can edit
+      const canEdit = currentUser && (fullExpense.paid_by === currentUser.id || currentUser.is_admin);
+      const editStatus = fullExpense.edit_status || 'none';
+      const isApproved = editStatus === 'approved';
+
+      let actionButtons = '';
+      if (canEdit) {
+        if (editStatus === 'none') {
+          actionButtons = `
+          <button onclick="requestEdit(${fullExpense.id})" class="w-full mb-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700">
+            Request Edit
+          </button>
+        `;
+        } else if (editStatus === 'rejected') {
+          actionButtons = `
+          <div class="mb-2 p-2 bg-red-50 rounded-lg">
+            <p class="text-sm text-red-700 mb-2">Edit request rejected. You can resubmit.</p>
+            <button onclick="resubmitEdit(${fullExpense.id})" class="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700">
+              Resubmit Edit Request
+            </button>
+          </div>
+        `;
+        } else if (editStatus === 'requested') {
+          actionButtons = `
+          <div class="mb-2 p-2 bg-yellow-50 rounded-lg">
+            <p class="text-sm text-yellow-700">Edit request pending admin approval</p>
+          </div>
+        `;
+        } else if (isApproved) {
+          actionButtons = `
+          <button onclick="editExpense(${fullExpense.id})" class="w-full mb-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+            Edit Expense (Approved)
+          </button>
+        `;
+        }
+      }
+
+      modalContent.innerHTML = `
+      <div class="mb-4">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-2xl">${fullExpense.category_icon || '💰'}</span>
+          <div>
+            <p class="text-sm text-gray-500">${fullExpense.category_name || 'No category'}</p>
+            <p class="text-xs text-gray-400">${formatDate(fullExpense.date)}</p>
+          </div>
+        </div>
+        <p class="text-lg font-semibold text-purple-600">Total: ₹${parseFloat(fullExpense.total_amount).toFixed(2)}</p>
+        ${editStatus !== 'none' ? `<p class="text-xs mt-1 ${editStatus === 'approved' ? 'text-green-600' : editStatus === 'requested' ? 'text-yellow-600' : 'text-red-600'}">Edit Status: ${fullExpense.edit_status_display || editStatus}</p>` : ''}
+      </div>
+      ${payersHtml}
+      ${sharesHtml}
+      ${debtsHtml}
+      ${fullExpense.notes ? `<div class="mt-4"><h4 class="font-semibold text-purple-600 mb-2">Notes:</h4><p class="text-sm text-gray-600">${fullExpense.notes}</p></div>` : ''}
+      ${actionButtons}
+    `;
+
+      modal.classList.remove('hidden');
+    } catch (error) {
+      console.error('Error loading expense details:', error);
+      api.showToast('Error loading expense details', 'error');
+    }
+  }
+
+  // Close modal
+  document.getElementById('close-modal').addEventListener('click', function () {
+    document.getElementById('expense-modal').classList.add('hidden');
+  });
+
+  // Close modal on background click
+  document.getElementById('expense-modal').addEventListener('click', function (e) {
+    if (e.target === this) {
+      this.classList.add('hidden');
+    }
+  });
+
+  // Request edit approval
+  async function requestEdit(expenseId) {
+    try {
+      const response = await api.post(`/expenses/expenses/${expenseId}/request_edit/`);
+      api.showToast('Edit request submitted. Waiting for admin approval.', 'success');
+      document.getElementById('expense-modal').classList.add('hidden');
+      loadExpenses();
+      if (typeof updateNotificationCount === 'function') {
+        updateNotificationCount();
+      }
+    } catch (error) {
+      console.error('Error requesting edit:', error);
+      api.showToast(error.response?.data?.detail || 'Error requesting edit', 'error');
+    }
+  }
+
+  // Resubmit edit request
+  async function resubmitEdit(expenseId) {
+    try {
+      const response = await api.post(`/expenses/expenses/${expenseId}/resubmit_edit/`);
+      api.showToast('Edit request resubmitted successfully.', 'success');
+      document.getElementById('expense-modal').classList.add('hidden');
+      loadExpenses();
+      if (typeof updateNotificationCount === 'function') {
+        updateNotificationCount();
+      }
+    } catch (error) {
+      console.error('Error resubmitting edit:', error);
+      api.showToast(error.response?.data?.detail || 'Error resubmitting edit', 'error');
+    }
+  }
+
+  // Edit expense (only if approved)
+  function editExpense(expenseId) {
+    window.location.href = `/expenses/edit/${expenseId}/`;
+  }
+
+  document.addEventListener('DOMContentLoaded', async function () {
+    // Wait for api
+    if (typeof api === 'undefined') {
+      setTimeout(() => {
+        if (typeof api !== 'undefined') {
+          initializeExpenses();
+        }
+      }, 500);
+      return;
+    }
+
+    initializeExpenses();
+  });
+
+  async function initializeExpenses() {
+    // Load current user
+    try {
+      const userResponse = await api.get('/members/me/');
+      currentUser = userResponse.data;
+    } catch (error) {
+      console.error('Error loading user:', error);
+    }
+
+    // Set default dates
+    setDefaultDates();
+
+    // Load expenses
+    loadExpenses();
+
+    // Add event listeners for filters
+    document.getElementById('date-from').addEventListener('change', loadExpenses);
+    document.getElementById('date-to').addEventListener('change', loadExpenses);
+    document.getElementById('filter-me').addEventListener('change', loadExpenses);
+  }
+</script>
+{% endblock %}

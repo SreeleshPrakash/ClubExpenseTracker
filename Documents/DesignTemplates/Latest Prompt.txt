@@ -1,0 +1,5 @@
+- For both Payment Types, in the "Add Recurring Expense" form, "Fixed Person" and "Rotate Among Members" both options should have "Select member to add" dropdown list and "+ Add Member" button.
+
+- Rename "Select member to add" as "Select member"
+- Rename "+ Add Member" button as "+ Add"
+- Rename "Rotate Among Members" as "Rotation"

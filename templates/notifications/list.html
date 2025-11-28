@@ -1,0 +1,703 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Notifications - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/dashboard/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <div class="glass-card mb-4">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-semibold text-purple-600">Notifications</h2>
+      <div class="flex gap-2">
+        <button id="mark-all-read" class="text-sm text-purple-600 hover:text-purple-700 font-medium">
+          Mark all read
+        </button>
+        <button id="clear-all" class="text-sm text-red-600 hover:text-red-700 font-medium">
+          Clear all
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="flex flex-wrap gap-2 mb-4">
+      <button class="filter-btn px-3 py-1 rounded-full text-sm font-medium transition" data-filter="all">
+        All
+      </button>
+      <button class="filter-btn px-3 py-1 rounded-full text-sm font-medium transition" data-filter="unread">
+        Unread
+        <span id="unread-count" class="ml-1 px-1.5 py-0.5 bg-purple-600 text-white text-xs rounded-full">0</span>
+      </button>
+      <button class="filter-btn px-3 py-1 rounded-full text-sm font-medium transition" data-filter="expense">
+        💰 Expenses
+      </button>
+      <button class="filter-btn px-3 py-1 rounded-full text-sm font-medium transition" data-filter="settlement">
+        💸 Settlements
+      </button>
+      <button class="filter-btn px-3 py-1 rounded-full text-sm font-medium transition" data-filter="system">
+        ⚙️ System
+      </button>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="relative">
+      <input type="text" id="search-notifications" placeholder="Search notifications..."
+        class="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+      <span class="material-icons-outlined absolute left-3 top-2.5 text-gray-400 text-sm">search</span>
+    </div>
+  </div>
+
+  <!-- Notifications List -->
+  <div id="notifications-container">
+    <div id="notifications-list" class="space-y-3">
+      <!-- Notifications will be loaded here -->
+    </div>
+
+    <!-- Loading State -->
+    <div id="loading-state" class="hidden">
+      <div class="flex justify-center py-8">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden">
+      <div class="text-center py-8">
+        <span class="material-icons-outlined text-4xl text-gray-300">notifications_none</span>
+        <p class="text-gray-500 mt-2">No notifications found</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Notification Detail Modal -->
+<div id="notification-modal"
+  class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-lg max-w-md w-full max-h-[80vh] overflow-y-auto">
+    <div class="p-4 border-b border-gray-200">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-semibold">Notification Details</h3>
+        <button onclick="closeNotificationModal()" class="text-gray-400 hover:text-gray-600">
+          <span class="material-icons-outlined">close</span>
+        </button>
+      </div>
+    </div>
+    <div id="modal-content" class="p-4">
+      <!-- Modal content will be loaded here -->
+    </div>
+  </div>
+</div>
+
+<!-- Electricity Bill Entry Modal -->
+<div id="electricity-bill-modal"
+  class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-lg max-w-md w-full">
+    <div class="p-4 border-b border-gray-200">
+      <div class="flex justify-between items-center">
+        <h3 class="text-lg font-semibold text-purple-600">
+          <span class="material-icons-outlined align-middle mr-2">bolt</span>
+          Enter Electricity Bill
+        </h3>
+        <button onclick="closeElectricityBillModal()" class="text-gray-400 hover:text-gray-600">
+          <span class="material-icons-outlined">close</span>
+        </button>
+      </div>
+    </div>
+    <form id="electricity-bill-entry-form" class="p-4 space-y-4">
+      <input type="hidden" id="electricity-bill-id">
+      <input type="hidden" id="electricity-notification-id">
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Billing Period</label>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="date" id="electricity-period-start" required
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm">
+          <input type="date" id="electricity-period-end" required
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm">
+        </div>
+        <p class="text-xs text-gray-500 mt-1">2-month billing period</p>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Total Bill Amount (₹) *</label>
+        <input type="number" id="electricity-bill-amount" step="0.01" min="0.01" required
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+          placeholder="0.00">
+        <p class="text-xs text-gray-500 mt-1">Total electricity bill amount for this period</p>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button type="submit"
+          class="flex-1 bg-purple-600 text-white py-2 rounded-lg font-semibold hover:bg-purple-700 transition">
+          <span class="material-icons-outlined align-middle mr-1 text-base">save</span>
+          Enter Bill
+        </button>
+        <button type="button" onclick="closeElectricityBillModal()"
+          class="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg font-semibold hover:bg-gray-400 transition">
+          Cancel
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<script>
+  let currentFilter = 'all';
+  let allNotifications = [];
+  let searchTerm = '';
+
+  document.addEventListener('DOMContentLoaded', async function () {
+    if (typeof api === 'undefined') {
+      setTimeout(() => {
+        if (typeof api !== 'undefined') {
+          initializeNotifications();
+        }
+      }, 500);
+      return;
+    }
+
+    initializeNotifications();
+  });
+
+  function initializeNotifications() {
+    loadNotifications();
+
+    // Filter buttons
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', function () {
+        updateFilterButtons(this.dataset.filter);
+        currentFilter = this.dataset.filter;
+        filterAndRenderNotifications();
+      });
+    });
+
+    // Search functionality
+    document.getElementById('search-notifications').addEventListener('input', function (e) {
+      searchTerm = e.target.value.toLowerCase();
+      filterAndRenderNotifications();
+    });
+
+    // Set default filter
+    document.querySelector('.filter-btn[data-filter="all"]').click();
+
+    // Mark all as read
+    document.getElementById('mark-all-read').addEventListener('click', markAllAsRead);
+
+    // Clear all notifications
+    document.getElementById('clear-all').addEventListener('click', clearAllNotifications);
+  }
+
+  function updateFilterButtons(activeFilter) {
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      if (btn.dataset.filter === activeFilter) {
+        btn.classList.remove('bg-gray-200', 'text-gray-700');
+        btn.classList.add('bg-purple-600', 'text-white');
+      } else {
+        btn.classList.remove('bg-purple-600', 'text-white');
+        btn.classList.add('bg-gray-200', 'text-gray-700');
+      }
+    });
+  }
+
+  async function loadNotifications() {
+    showLoadingState();
+
+    try {
+      const response = await api.get('/notifications/');
+      allNotifications = response.data.results || response.data;
+
+      updateUnreadCount();
+      filterAndRenderNotifications();
+    } catch (error) {
+      console.error('Error loading notifications:', error);
+      showErrorState();
+    }
+  }
+
+  function filterAndRenderNotifications() {
+    let filtered = allNotifications;
+
+    // Apply filter
+    if (currentFilter === 'unread') {
+      filtered = filtered.filter(n => !n.is_read);
+    } else if (currentFilter !== 'all') {
+      filtered = filtered.filter(n => n.type.includes(currentFilter));
+    }
+
+    // Apply search
+    if (searchTerm) {
+      filtered = filtered.filter(n =>
+        n.title.toLowerCase().includes(searchTerm) ||
+        n.message.toLowerCase().includes(searchTerm)
+      );
+    }
+
+    renderNotifications(filtered);
+  }
+
+  function renderNotifications(notifications) {
+    const listContainer = document.getElementById('notifications-list');
+    listContainer.innerHTML = '';
+
+    if (notifications.length === 0) {
+      showEmptyState();
+      return;
+    }
+
+    // Sort by created_at (newest first)
+    notifications.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+    // Group by date
+    const grouped = {};
+    notifications.forEach(notif => {
+      const date = new Date(notif.created_at).toDateString();
+      if (!grouped[date]) grouped[date] = [];
+      grouped[date].push(notif);
+    });
+
+    Object.keys(grouped).forEach(date => {
+      // Date header
+      const dateHeader = document.createElement('div');
+      const today = new Date().toDateString();
+      const yesterday = new Date(Date.now() - 86400000).toDateString();
+
+      let displayDate = date;
+      if (date === today) displayDate = 'Today';
+      else if (date === yesterday) displayDate = 'Yesterday';
+      else displayDate = new Date(date).toLocaleDateString();
+
+      dateHeader.className = 'mb-3 mt-4 first:mt-0';
+      dateHeader.innerHTML = `<h3 class="text-sm font-semibold text-gray-600">${displayDate}</h3>`;
+      listContainer.appendChild(dateHeader);
+
+      // Notifications for this date
+      grouped[date].forEach(notif => {
+        const card = createNotificationCard(notif);
+        listContainer.appendChild(card);
+      });
+    });
+  }
+
+  function createNotificationCard(notif) {
+    const card = document.createElement('div');
+    card.className = `glass-card cursor-pointer hover:shadow-lg transition-all ${!notif.is_read ? 'border-l-4 border-purple-600 bg-purple-50' : ''}`;
+
+    const typeConfig = getTypeConfig(notif.type);
+    const timeAgo = getTimeAgo(new Date(notif.created_at));
+
+    // Check if it's an expense edit request
+    const isEditRequest = notif.type === 'expense_approval_request' || (notif.type === 'expense' && notif.title.includes('Edit Request'));
+
+    card.innerHTML = `
+    <div class="flex items-start gap-3 p-3">
+      <div class="flex-shrink-0 w-10 h-10 rounded-full ${typeConfig.bgColor} flex items-center justify-center">
+        <span class="${typeConfig.iconSize}">${typeConfig.icon}</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex justify-between items-start mb-1">
+          <h3 class="font-semibold text-gray-800 truncate pr-2">${notif.title}</h3>
+          <div class="flex items-center gap-1 flex-shrink-0">
+            ${!notif.is_read ? '<span class="w-2 h-2 bg-purple-600 rounded-full"></span>' : ''}
+            <button onclick="event.stopPropagation(); deleteNotification(${notif.id})" 
+                    class="text-gray-400 hover:text-red-600 transition">
+              <span class="material-icons-outlined text-sm">delete</span>
+            </button>
+          </div>
+        </div>
+        <p class="text-sm text-gray-600 mb-2 line-clamp-2">${notif.message}</p>
+        
+        ${isEditRequest && notif.related_object_id ? `
+          <div class="flex gap-2 mb-2">
+            <button onclick="event.stopPropagation(); approveEditRequest(${notif.related_object_id}, ${notif.id})" 
+                    class="px-3 py-1 bg-green-600 text-white text-xs rounded hover:bg-green-700 transition flex items-center gap-1">
+              <span class="material-icons-outlined text-xs">check</span> Approve
+            </button>
+            <button onclick="event.stopPropagation(); rejectEditRequest(${notif.related_object_id}, ${notif.id})" 
+                    class="px-3 py-1 bg-red-600 text-white text-xs rounded hover:bg-red-700 transition flex items-center gap-1">
+              <span class="material-icons-outlined text-xs">close</span> Reject
+            </button>
+          </div>
+        ` : ''}
+        
+        <div class="flex justify-between items-center">
+          <span class="text-xs text-gray-400">${timeAgo}</span>
+          <div class="flex gap-2">
+            ${notif.related_object_id ? `
+              <button class="text-xs text-purple-600 hover:text-purple-700 font-medium" 
+                      onclick="event.stopPropagation(); viewRelated('${notif.type}', ${notif.related_object_id})">
+                View
+              </button>
+            ` : ''}
+            <button class="text-xs text-gray-600 hover:text-gray-700" 
+                    onclick="event.stopPropagation(); showNotificationDetail(${notif.id})">
+              Details
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+    card.onclick = () => handleNotificationClick(notif);
+    return card;
+  }
+
+  function getTypeConfig(type) {
+    const configs = {
+      expense: {
+        icon: '💰',
+        bgColor: 'bg-blue-100',
+        iconSize: 'text-lg'
+      },
+      settlement: {
+        icon: '💸',
+        bgColor: 'bg-green-100',
+        iconSize: 'text-lg'
+      },
+      system: {
+        icon: '⚙️',
+        bgColor: 'bg-gray-100',
+        iconSize: 'text-lg'
+      },
+      user: {
+        icon: '👤',
+        bgColor: 'bg-purple-100',
+        iconSize: 'text-lg'
+      },
+      electricity: {
+        icon: '⚡',
+        bgColor: 'bg-yellow-100',
+        iconSize: 'text-lg'
+      }
+    };
+
+    // Check for electricity bill notifications
+    if (type.includes('electricity')) {
+      return configs.electricity;
+    }
+
+    for (const [key, config] of Object.entries(configs)) {
+      if (type.includes(key)) return config;
+    }
+
+    return configs.system;
+  }
+
+  function getTimeAgo(date) {
+    const seconds = Math.floor((new Date() - date) / 1000);
+
+    if (seconds < 60) return 'Just now';
+    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+    if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
+
+    return date.toLocaleDateString();
+  }
+
+  function handleNotificationClick(notif) {
+    if (!notif.is_read) {
+      markAsRead(notif.id);
+    }
+
+    // Special handling for electricity bill entry reminders
+    if (notif.type === 'electricity_bill_entry_reminder') {
+      showElectricityBillEntryForm(notif);
+      return;
+    }
+
+    if (notif.related_object_id) {
+      viewRelated(notif.related_object_type, notif.related_object_id);
+    }
+  }
+
+  async function markAsRead(notifId) {
+    try {
+      await api.patch(`/notifications/${notifId}/mark_read/`, {});
+      const notif = allNotifications.find(n => n.id === notifId);
+      if (notif) notif.is_read = true;
+      updateUnreadCount();
+      filterAndRenderNotifications();
+    } catch (error) {
+      console.error('Error marking as read:', error);
+    }
+  }
+
+  async function markAllAsRead() {
+    try {
+      const unreadNotifications = allNotifications.filter(n => !n.is_read);
+      if (unreadNotifications.length === 0) {
+        api.showToast('All notifications are already read', 'info');
+        return;
+      }
+
+      await api.post('/notifications/mark_all_read/');
+      allNotifications.forEach(n => n.is_read = true);
+      updateUnreadCount();
+      filterAndRenderNotifications();
+      api.showToast('All notifications marked as read', 'success');
+    } catch (error) {
+      console.error('Error marking all as read:', error);
+      api.showToast('Error marking notifications as read', 'error');
+    }
+  }
+
+  async function deleteNotification(notifId) {
+    if (!confirm('Are you sure you want to delete this notification?')) return;
+
+    try {
+      await api.delete(`/notifications/${notifId}/`);
+      allNotifications = allNotifications.filter(n => n.id !== notifId);
+      updateUnreadCount();
+      filterAndRenderNotifications();
+      api.showToast('Notification deleted', 'success');
+    } catch (error) {
+      console.error('Error deleting notification:', error);
+      api.showToast('Error deleting notification', 'error');
+    }
+  }
+
+  async function clearAllNotifications() {
+    if (!confirm('Are you sure you want to clear all notifications?')) return;
+
+    try {
+      await api.delete('/notifications/clear_all/');
+      allNotifications = [];
+      updateUnreadCount();
+      filterAndRenderNotifications();
+      api.showToast('All notifications cleared', 'success');
+    } catch (error) {
+      console.error('Error clearing notifications:', error);
+      api.showToast('Error clearing notifications', 'error');
+    }
+  }
+
+  function showNotificationDetail(notifId) {
+    const notif = allNotifications.find(n => n.id === notifId);
+    if (!notif) return;
+
+    const modal = document.getElementById('notification-modal');
+    const content = document.getElementById('modal-content');
+
+    const typeConfig = getTypeConfig(notif.type);
+
+    content.innerHTML = `
+    <div class="space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-full ${typeConfig.bgColor} flex items-center justify-center">
+          <span class="text-xl">${typeConfig.icon}</span>
+        </div>
+        <div>
+          <h4 class="font-semibold text-gray-800">${notif.title}</h4>
+          <p class="text-sm text-gray-500">${new Date(notif.created_at).toLocaleString()}</p>
+        </div>
+      </div>
+      
+      <div class="bg-gray-50 p-3 rounded-lg">
+        <p class="text-gray-700">${notif.message}</p>
+      </div>
+      
+      <div class="flex gap-2">
+        ${notif.related_object_id ? `
+          <button onclick="viewRelated('${notif.related_object_type}', ${notif.related_object_id}); closeNotificationModal();" 
+                  class="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition">
+            View Related
+          </button>
+        ` : ''}
+        ${!notif.is_read ? `
+          <button onclick="markAsRead(${notif.id}); closeNotificationModal();" 
+                  class="flex-1 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition">
+            Mark as Read
+          </button>
+        ` : ''}
+      </div>
+    </div>
+  `;
+
+    modal.classList.remove('hidden');
+  }
+
+  function closeNotificationModal() {
+    document.getElementById('notification-modal').classList.add('hidden');
+  }
+
+  async function approveEditRequest(expenseId, notifId) {
+    if (!confirm('Are you sure you want to approve this edit request?')) return;
+
+    try {
+      await api.post(`/expenses/expenses/${expenseId}/approve_edit/`, { action: 'approve' });
+      api.showToast('Edit request approved', 'success');
+      if (notifId) await markAsRead(notifId);
+      loadNotifications(); // Refresh list
+    } catch (error) {
+      console.error('Error approving edit:', error);
+      api.showToast(error.response?.data?.detail || 'Error approving edit', 'error');
+    }
+  }
+
+  async function rejectEditRequest(expenseId, notifId) {
+    if (!confirm('Are you sure you want to reject this edit request?')) return;
+
+    try {
+      await api.post(`/expenses/expenses/${expenseId}/approve_edit/`, { action: 'reject' });
+      api.showToast('Edit request rejected', 'success');
+      if (notifId) await markAsRead(notifId);
+      loadNotifications(); // Refresh list
+    } catch (error) {
+      console.error('Error rejecting edit:', error);
+      api.showToast(error.response?.data?.detail || 'Error rejecting edit', 'error');
+    }
+  }
+
+  function viewRelated(type, id) {
+    if (type === 'expense') {
+      window.location.href = `/expenses/`;
+    } else if (type === 'expense_edit_request' || (type === 'expense' && document.body.innerText.includes('Edit Request'))) {
+      // Navigate to admin approvals page
+      window.location.href = `/auth/admin/expenses/approvals/`;
+    } else if (type === 'settlement') {
+      window.location.href = `/settlements/`;
+    }
+  }
+
+  function updateUnreadCount() {
+    const unreadCount = allNotifications.filter(n => !n.is_read).length;
+    const countElement = document.getElementById('unread-count');
+    if (countElement) {
+      countElement.textContent = unreadCount;
+      countElement.style.display = unreadCount > 0 ? 'inline-block' : 'none';
+    }
+  }
+
+  function showLoadingState() {
+    document.getElementById('loading-state').classList.remove('hidden');
+    document.getElementById('empty-state').classList.add('hidden');
+    document.getElementById('notifications-list').innerHTML = '';
+  }
+
+  function showEmptyState() {
+    document.getElementById('loading-state').classList.add('hidden');
+    document.getElementById('empty-state').classList.remove('hidden');
+    document.getElementById('notifications-list').innerHTML = '';
+  }
+
+  function showErrorState() {
+    document.getElementById('loading-state').classList.add('hidden');
+    document.getElementById('empty-state').classList.add('hidden');
+    document.getElementById('notifications-list').innerHTML = `
+    <div class="text-center py-8">
+      <span class="material-icons-outlined text-4xl text-red-400">error</span>
+      <p class="text-red-500 mt-2">Error loading notifications</p>
+      <button onclick="loadNotifications()" class="mt-2 text-purple-600 hover:text-purple-700">
+        Retry
+      </button>
+    </div>
+  `;
+  }
+
+  async function showElectricityBillEntryForm(notif) {
+    const modal = document.getElementById('electricity-bill-modal');
+    const form = document.getElementById('electricity-bill-entry-form');
+
+    // Get pending electricity bill info
+    try {
+      const response = await api.get('/recurring/electricity/pending/');
+      if (response.data.has_pending && response.data.pending_bills.length > 0) {
+        const bill = response.data.pending_bills[0];
+        document.getElementById('electricity-bill-id').value = bill.id;
+        document.getElementById('electricity-notification-id').value = notif.id;
+        document.getElementById('electricity-period-start').value = bill.period_start_date;
+        document.getElementById('electricity-period-end').value = bill.period_end_date;
+      }
+    } catch (error) {
+      console.error('Error loading pending bill:', error);
+      // Still show modal with current period dates
+      const today = new Date();
+      const month = today.getMonth() + 1;
+      const year = today.getFullYear();
+
+      let periodStart, periodEnd;
+      if (month <= 2) {
+        periodStart = `${year}-01-01`;
+        periodEnd = `${year}-02-${year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? '29' : '28'}`;
+      } else if (month <= 4) {
+        periodStart = `${year}-03-01`;
+        periodEnd = `${year}-04-30`;
+      } else if (month <= 6) {
+        periodStart = `${year}-05-01`;
+        periodEnd = `${year}-06-30`;
+      } else if (month <= 8) {
+        periodStart = `${year}-07-01`;
+        periodEnd = `${year}-08-31`;
+      } else if (month <= 10) {
+        periodStart = `${year}-09-01`;
+        periodEnd = `${year}-10-31`;
+      } else {
+        periodStart = `${year}-11-01`;
+        periodEnd = `${year}-12-31`;
+      }
+
+      document.getElementById('electricity-period-start').value = periodStart;
+      document.getElementById('electricity-period-end').value = periodEnd;
+    }
+
+    modal.classList.remove('hidden');
+
+    // Handle form submission
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+
+      const amount = document.getElementById('electricity-bill-amount').value;
+      const periodStart = document.getElementById('electricity-period-start').value;
+      const periodEnd = document.getElementById('electricity-period-end').value;
+
+      if (!amount || parseFloat(amount) <= 0) {
+        api.showToast('Please enter a valid bill amount', 'error');
+        return;
+      }
+
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const originalText = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="material-icons-outlined align-middle mr-1 text-base animate-spin">refresh</span> Processing...';
+
+      try {
+        const response = await api.post('/recurring/electricity/enter/', {
+          amount: parseFloat(amount),
+          period_start_date: periodStart,
+          period_end_date: periodEnd
+        });
+
+        api.showToast(`Electricity bill entered successfully! Split among ${response.data.members_count} members.`, 'success');
+
+        // Mark notification as read
+        if (notif.id) {
+          await markAsRead(notif.id);
+        }
+
+        closeElectricityBillModal();
+        loadNotifications();
+
+        // Optionally redirect to electricity bill page
+        setTimeout(() => {
+          window.location.href = '/auth/admin/recurring/electricity/';
+        }, 1500);
+
+      } catch (error) {
+        console.error('Error entering electricity bill:', error);
+        api.showToast(error.response?.data?.error || 'Failed to enter electricity bill', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      }
+    };
+  }
+
+  function closeElectricityBillModal() {
+    document.getElementById('electricity-bill-modal').classList.add('hidden');
+    document.getElementById('electricity-bill-entry-form').reset();
+  }
+</script>
+{% endblock %}

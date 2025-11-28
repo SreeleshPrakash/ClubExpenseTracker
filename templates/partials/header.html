@@ -1,0 +1,185 @@
+<header class="bg-purple-600 text-white py-4 px-4 text-center font-semibold text-lg relative">
+  {% if back_url %}
+  <a href="{{ back_url }}" class="absolute left-4 top-4 text-white">
+    <span class="material-icons-outlined">arrow_back</span>
+  </a>
+  {% endif %}
+  <h1>{% block header_title %}ClubTrack Dashboard{% endblock %}</h1>
+
+  <!-- Enhanced Notification Button -->
+  <div class="absolute right-4 top-4 text-white group relative" id="notification-container">
+    <button onclick="toggleNotificationDropdown()"
+      class="p-2 rounded-full hover:bg-purple-700 transition-all duration-200 transform hover:scale-110 focus:outline-none">
+      <span class="material-icons-outlined text-xl">notifications</span>
+      <!-- Notification Badge -->
+      <span id="notification-badge"
+        class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center hidden animate-pulse">0</span>
+    </button>
+
+    <!-- Notification Dropdown -->
+    <div id="notification-dropdown"
+      class="hidden absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-2xl overflow-hidden z-50 text-left border border-gray-100 transform origin-top-right transition-all duration-200">
+      <div class="p-3 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+        <h3 class="font-semibold text-gray-700 text-sm">Notifications</h3>
+        <a href="/notifications/" class="text-xs text-purple-600 hover:text-purple-700 font-medium">View All</a>
+      </div>
+
+      <div id="dropdown-notifications" class="max-h-80 overflow-y-auto">
+        <!-- Notifications loaded here -->
+        <div class="p-4 text-center text-gray-500 text-sm">Loading...</div>
+      </div>
+
+      <div class="p-2 border-t border-gray-100 bg-gray-50 text-center">
+        <button onclick="markAllReadAndRefresh()" class="text-xs text-gray-500 hover:text-purple-600 transition">
+          Mark all as read
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<script>
+  // Toggle dropdown
+  function toggleNotificationDropdown() {
+    const dropdown = document.getElementById('notification-dropdown');
+    const isHidden = dropdown.classList.contains('hidden');
+
+    // Close others if needed (not applicable here yet)
+
+    if (isHidden) {
+      dropdown.classList.remove('hidden');
+      loadDropdownNotifications();
+    } else {
+      dropdown.classList.add('hidden');
+    }
+  }
+
+  // Close dropdown when clicking outside
+  document.addEventListener('click', function (e) {
+    const container = document.getElementById('notification-container');
+    const dropdown = document.getElementById('notification-dropdown');
+    if (container && !container.contains(e.target) && !dropdown.classList.contains('hidden')) {
+      dropdown.classList.add('hidden');
+    }
+  });
+
+  // Update notification count
+  async function updateNotificationCount() {
+    try {
+      if (typeof api !== 'undefined') {
+        const response = await api.get('/notifications/unread_count/');
+        const count = response.data.unread_count || 0;
+        const badge = document.getElementById('notification-badge');
+        if (badge) {
+          if (count > 0) {
+            badge.textContent = count > 99 ? '99+' : count;
+            badge.classList.remove('hidden');
+          } else {
+            badge.classList.add('hidden');
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error loading notification count:', error);
+    }
+  }
+
+  // Load dropdown notifications
+  async function loadDropdownNotifications() {
+    const container = document.getElementById('dropdown-notifications');
+
+    try {
+      const response = await api.get('/notifications/?limit=5');
+      const notifications = response.data.results || response.data;
+
+      container.innerHTML = '';
+
+      if (notifications.length === 0) {
+        container.innerHTML = `
+        <div class="p-6 text-center">
+          <span class="material-icons-outlined text-3xl text-gray-300 mb-2">notifications_none</span>
+          <p class="text-sm text-gray-500">No notifications</p>
+        </div>
+      `;
+        return;
+      }
+
+      notifications.slice(0, 5).forEach(notif => {
+        const item = document.createElement('div');
+        item.className = `p-3 border-b border-gray-50 hover:bg-gray-50 transition cursor-pointer ${!notif.is_read ? 'bg-purple-50' : ''}`;
+        item.onclick = () => {
+          if (notif.type === 'expense_approval_request') {
+            window.location.href = '/auth/admin/expenses/approvals/';
+          } else {
+            window.location.href = '/notifications/';
+          }
+        };
+
+        const timeAgo = getTimeAgoShort(new Date(notif.created_at));
+        const icon = getNotificationIcon(notif.type);
+
+        item.innerHTML = `
+        <div class="flex gap-3">
+          <div class="flex-shrink-0 mt-1">
+            <span class="text-lg">${icon}</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-gray-800 truncate">${notif.title}</p>
+            <p class="text-xs text-gray-500 line-clamp-2">${notif.message}</p>
+            <p class="text-xs text-gray-400 mt-1">${timeAgo}</p>
+          </div>
+          ${!notif.is_read ? '<div class="flex-shrink-0 mt-2"><span class="block w-2 h-2 bg-purple-600 rounded-full"></span></div>' : ''}
+        </div>
+      `;
+
+        container.appendChild(item);
+      });
+
+    } catch (error) {
+      console.error('Error loading dropdown notifications:', error);
+      container.innerHTML = '<div class="p-4 text-center text-red-500 text-sm">Error loading notifications</div>';
+    }
+  }
+
+  async function markAllReadAndRefresh() {
+    try {
+      await api.post('/notifications/mark_all_read/');
+      updateNotificationCount();
+      loadDropdownNotifications();
+    } catch (error) {
+      console.error('Error marking all read:', error);
+    }
+  }
+
+  function getTimeAgoShort(date) {
+    const seconds = Math.floor((new Date() - date) / 1000);
+    if (seconds < 60) return 'Just now';
+    if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
+    return `${Math.floor(seconds / 86400)}d`;
+  }
+
+  function getNotificationIcon(type) {
+    if (type.includes('expense')) return '💰';
+    if (type.includes('settlement')) return '💸';
+    if (type.includes('electricity')) return '⚡';
+    if (type.includes('user')) return '👤';
+    return '⚙️';
+  }
+
+  // Load notification count on page load
+  document.addEventListener('DOMContentLoaded', function () {
+    if (typeof api !== 'undefined') {
+      updateNotificationCount();
+      // Refresh every 30 seconds
+      setInterval(updateNotificationCount, 30000);
+    } else {
+      setTimeout(() => {
+        if (typeof api !== 'undefined') {
+          updateNotificationCount();
+          setInterval(updateNotificationCount, 30000);
+        }
+      }, 500);
+    }
+  });
+</script>

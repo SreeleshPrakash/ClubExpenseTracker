@@ -1,0 +1,310 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Expense Approvals - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/dashboard/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <!-- Filter Tabs -->
+  <div class="glass-card mb-4">
+    <div class="flex gap-2 mb-4">
+      <button onclick="filterExpenses('pending')" id="filter-pending"
+        class="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg text-sm hover:bg-purple-700 transition">
+        Pending
+      </button>
+      <button onclick="filterExpenses('approved')" id="filter-approved"
+        class="flex-1 px-4 py-2 bg-gray-300 text-gray-700 rounded-lg text-sm hover:bg-gray-400 transition">
+        Approved
+      </button>
+      <button onclick="filterExpenses('rejected')" id="filter-rejected"
+        class="flex-1 px-4 py-2 bg-gray-300 text-gray-700 rounded-lg text-sm hover:bg-gray-400 transition">
+        Rejected
+      </button>
+    </div>
+    <h2 class="text-xl font-semibold text-purple-600">Expense Edit Approvals</h2>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="grid grid-cols-3 gap-2 mb-4">
+    <div class="glass-card text-center p-3">
+      <p class="text-2xl font-bold text-orange-600" id="pending-count">0</p>
+      <p class="text-xs text-gray-500">Pending</p>
+    </div>
+    <div class="glass-card text-center p-3">
+      <p class="text-2xl font-bold text-green-600" id="approved-count">0</p>
+      <p class="text-xs text-gray-500">Approved</p>
+    </div>
+    <div class="glass-card text-center p-3">
+      <p class="text-2xl font-bold text-red-600" id="rejected-count">0</p>
+      <p class="text-xs text-gray-500">Rejected</p>
+    </div>
+  </div>
+
+  <div id="approvals-list" class="space-y-3">
+    <!-- Approvals will be loaded here -->
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<script>
+  let currentFilter = 'pending';
+  let allExpenses = [];
+
+  document.addEventListener('DOMContentLoaded', async function () {
+    if (typeof api === 'undefined') {
+      setTimeout(() => {
+        if (typeof api !== 'undefined') {
+          checkAdminAndLoad();
+        }
+      }, 500);
+      return;
+    }
+
+    checkAdminAndLoad();
+  });
+
+  async function checkAdminAndLoad() {
+    try {
+      const userResponse = await api.get('/members/me/');
+      const user = userResponse.data;
+
+      if (!user.is_admin) {
+        alert('Only admins can access this page.');
+        window.location.href = '/dashboard/';
+        return;
+      }
+
+      await loadApprovals();
+    } catch (error) {
+      console.error('Error checking admin:', error);
+      if (error.response?.status === 401) {
+        window.location.href = '/auth/login/';
+      }
+    }
+  }
+
+  async function loadApprovals() {
+    try {
+      const response = await api.get('/admin/expenses/pending_approvals/');
+      const rawExpenses = response.data.pending_approvals || [];
+
+      // Map API data to frontend format
+      allExpenses = rawExpenses.map(exp => ({
+        ...exp,
+        status: exp.edit_status === 'requested' ? 'pending' : exp.edit_status
+      }));
+
+      updateStats();
+      renderExpenses();
+    } catch (error) {
+      console.error('Error loading approvals:', error);
+      document.getElementById('approvals-list').innerHTML = '<p class="text-center text-red-500 py-8">Error loading approvals</p>';
+    }
+  }
+
+  function updateStats() {
+    const pending = allExpenses.filter(e => e.status === 'pending').length;
+    const approved = allExpenses.filter(e => e.status === 'approved').length;
+    const rejected = allExpenses.filter(e => e.status === 'rejected').length;
+
+    document.getElementById('pending-count').textContent = pending;
+    document.getElementById('approved-count').textContent = approved;
+    document.getElementById('rejected-count').textContent = rejected;
+  }
+
+  function filterExpenses(filter) {
+    currentFilter = filter;
+
+    // Update button styles
+    document.querySelectorAll('[id^="filter-"]').forEach(btn => {
+      btn.className = 'flex-1 px-4 py-2 bg-gray-300 text-gray-700 rounded-lg text-sm hover:bg-gray-400 transition';
+    });
+    document.getElementById(`filter-${filter}`).className = 'flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg text-sm hover:bg-purple-700 transition';
+
+    renderExpenses();
+  }
+
+  function renderExpenses() {
+    const filteredExpenses = allExpenses.filter(expense => expense.status === currentFilter);
+    const listContainer = document.getElementById('approvals-list');
+    listContainer.innerHTML = '';
+
+    if (filteredExpenses.length === 0) {
+      listContainer.innerHTML = `<p class="text-center text-gray-500 py-8">No ${currentFilter} approvals</p>`;
+      return;
+    }
+
+    filteredExpenses.forEach(expense => {
+      const card = document.createElement('div');
+      card.className = 'glass-card';
+
+      const statusColor = expense.status === 'pending' ? 'orange' :
+        expense.status === 'approved' ? 'green' : 'red';
+
+      const actionButtons = expense.status === 'pending' ? `
+      <div class="flex gap-2">
+        <button onclick="approveEdit(${expense.id})" class="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+          <span class="material-icons-outlined text-sm align-middle">check</span>
+          Approve
+        </button>
+        <button onclick="rejectEdit(${expense.id})" class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+          <span class="material-icons-outlined text-sm align-middle">close</span>
+          Reject
+        </button>
+      </div>
+    ` : `
+      <div class="flex justify-between items-center">
+        <span class="text-sm text-gray-500">
+          ${expense.status === 'approved' ? 'Approved by' : 'Rejected by'}: ${expense.reviewed_by_name || 'Admin'}
+        </span>
+        <span class="text-xs text-gray-400">
+          ${new Date(expense.reviewed_at).toLocaleDateString()}
+        </span>
+      </div>
+    `;
+
+      card.innerHTML = `
+      <div class="flex justify-between items-start mb-3">
+        <div class="flex-1">
+          <h3 class="font-semibold text-gray-800 mb-1">${expense.title}</h3>
+          <p class="text-sm text-gray-500">Requested by: ${expense.paid_by_name || expense.paid_by_email}</p>
+          <div class="flex items-center gap-4 mt-1">
+            <span class="text-sm font-semibold text-gray-700">₹${parseFloat(expense.total_amount).toFixed(2)}</span>
+            <span class="text-xs px-2 py-1 bg-${statusColor}-100 text-${statusColor}-600 rounded-full">
+              ${expense.status.charAt(0).toUpperCase() + expense.status.slice(1)}
+            </span>
+          </div>
+        </div>
+        ${expense.status === 'pending' ? `
+          <button onclick="viewDetails(${expense.id})" class="text-purple-600 hover:text-purple-700">
+            <span class="material-icons-outlined">visibility</span>
+          </button>
+        ` : ''}
+      </div>
+      
+      ${expense.status === 'pending' ? `
+        <div class="bg-gray-50 p-3 rounded-lg mb-3">
+          <p class="text-xs font-semibold text-gray-600 mb-2">Changes Requested:</p>
+          ${expense.changes && expense.changes.length > 0 ? expense.changes.map(change => `
+            <div class="text-xs text-gray-500 mb-1">
+              <span class="font-medium">${change.field}:</span> 
+              <span class="line-through text-red-500">${change.old_value}</span> → 
+              <span class="text-green-600">${change.new_value}</span>
+            </div>
+          `).join('') : '<p class="text-xs text-gray-400">No changes details available</p>'}
+        </div>
+      ` : ''}
+      
+      <div class="text-xs text-gray-400 mb-3">
+        Requested: ${new Date(expense.edit_requested_at).toLocaleString()}
+      </div>
+      
+      ${actionButtons}
+    `;
+      listContainer.appendChild(card);
+    });
+  }
+
+  function viewDetails(expenseId) {
+    const expense = allExpenses.find(e => e.id === expenseId);
+    if (!expense) return;
+
+    // Create modal
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50';
+    modal.innerHTML = `
+    <div class="bg-white rounded-lg max-w-md w-full p-6">
+      <h3 class="text-lg font-semibold text-purple-600 mb-4">Expense Edit Details</h3>
+      
+      <div class="space-y-3">
+        <div>
+          <p class="text-sm font-medium text-gray-600">Title</p>
+          <p class="text-gray-800">${expense.title}</p>
+        </div>
+        
+        <div>
+          <p class="text-sm font-medium text-gray-600">Requested by</p>
+          <p class="text-gray-800">${expense.paid_by_name || expense.paid_by_email}</p>
+        </div>
+        
+        <div>
+          <p class="text-sm font-medium text-gray-600">Amount</p>
+          <p class="text-gray-800">₹${parseFloat(expense.total_amount).toFixed(2)}</p>
+        </div>
+        
+        <div>
+          <p class="text-sm font-medium text-gray-600">Requested at</p>
+          <p class="text-gray-800">${new Date(expense.edit_requested_at).toLocaleString()}</p>
+        </div>
+        
+        ${expense.changes && expense.changes.length > 0 ? `
+          <div>
+            <p class="text-sm font-medium text-gray-600 mb-2">Changes</p>
+            <div class="bg-gray-50 p-3 rounded">
+              ${expense.changes.map(change => `
+                <div class="mb-2">
+                  <p class="text-xs font-semibold text-gray-700">${change.field}</p>
+                  <p class="text-xs text-gray-600">
+                    <span class="line-through text-red-500">${change.old_value || 'N/A'}</span>
+                    <span class="mx-2">→</span>
+                    <span class="text-green-600">${change.new_value || 'N/A'}</span>
+                  </p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+      
+      <div class="flex gap-2 mt-6">
+        <button onclick="approveEdit(${expense.id}); this.closest('.fixed').remove();" 
+                class="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+          Approve
+        </button>
+        <button onclick="rejectEdit(${expense.id}); this.closest('.fixed').remove();" 
+                class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+          Reject
+        </button>
+        <button onclick="this.closest('.fixed').remove()" 
+                class="flex-1 px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition">
+          Close
+        </button>
+      </div>
+    </div>
+  `;
+
+    document.body.appendChild(modal);
+  }
+
+  async function approveEdit(expenseId) {
+    try {
+      await api.post(`/expenses/expenses/${expenseId}/approve_edit/`, { action: 'approve' });
+      api.showToast('Edit request approved', 'success');
+      await loadApprovals();
+      if (typeof updateNotificationCount === 'function') {
+        updateNotificationCount();
+      }
+    } catch (error) {
+      console.error('Error approving edit:', error);
+      api.showToast(error.response?.data?.detail || 'Error approving edit', 'error');
+    }
+  }
+
+  async function rejectEdit(expenseId) {
+    try {
+      await api.post(`/expenses/expenses/${expenseId}/approve_edit/`, { action: 'reject' });
+      api.showToast('Edit request rejected', 'success');
+      await loadApprovals();
+      if (typeof updateNotificationCount === 'function') {
+        updateNotificationCount();
+      }
+    } catch (error) {
+      console.error('Error rejecting edit:', error);
+      api.showToast(error.response?.data?.detail || 'Error rejecting edit', 'error');
+    }
+  }
+</script>
+{% endblock %}

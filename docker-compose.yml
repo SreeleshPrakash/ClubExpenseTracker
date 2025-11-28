@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    command: gunicorn --bind 0.0.0.0:8000 --workers 3 core.wsgi:application
+    volumes:
+      - ./db.sqlite3:/app/db.sqlite3
+      - ./media:/app/media
+      - ./staticfiles:/app/staticfiles
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=True
+      - SECRET_KEY=change-me-in-production
+      - DB_NAME=db.sqlite3
+      - CORS_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
+    restart: unless-stopped
+

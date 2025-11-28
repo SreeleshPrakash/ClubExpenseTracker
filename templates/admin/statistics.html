@@ -1,0 +1,590 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Admin Statistics - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/profile/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24 bg-gray-100">
+  <!-- Admin Check -->
+  <div id="admin-check" class="hidden">
+    <div class="text-center py-8">
+      <span class="material-icons-outlined text-4xl text-red-400">admin_panel_settings</span>
+      <p class="text-red-500 mt-2">Admin access required</p>
+      <p class="text-gray-500 text-sm mt-1">You don't have permission to view this page</p>
+    </div>
+  </div>
+  
+  <!-- Admin Content -->
+  <div id="admin-content">
+    <h2 class="text-xl font-semibold text-indigo-600 mb-4">Admin Statistics Dashboard</h2>
+    
+    <!-- Time Period Selector -->
+    <div class="glass-card mb-4">
+      <div class="flex gap-2 mb-4">
+        <button class="period-btn px-3 py-1 rounded-full text-sm font-medium transition bg-indigo-600 text-white" data-period="week">
+          Week
+        </button>
+        <button class="period-btn px-3 py-1 rounded-full text-sm font-medium transition bg-gray-200 text-gray-700" data-period="month">
+          Month
+        </button>
+        <button class="period-btn px-3 py-1 rounded-full text-sm font-medium transition bg-gray-200 text-gray-700" data-period="quarter">
+          Quarter
+        </button>
+        <button class="period-btn px-3 py-1 rounded-full text-sm font-medium transition bg-gray-200 text-gray-700" data-period="year">
+          Year
+        </button>
+      </div>
+      
+      <!-- Date Range -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">From</label>
+          <input type="date" id="date-from" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">To</label>
+          <input type="date" id="date-to" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50">
+        </div>
+      </div>
+    </div>
+    
+    <!-- Overview Cards -->
+    <div class="grid grid-cols-2 gap-3 mb-4">
+      <div class="bg-blue-50 p-3 rounded-lg">
+        <div class="flex items-center justify-between mb-1">
+          <span class="material-icons-outlined text-blue-600">payments</span>
+          <span class="text-xs text-blue-600" id="total-expenses-trend">+0%</span>
+        </div>
+        <p class="text-lg font-semibold text-blue-700" id="total-expenses">₹0</p>
+        <p class="text-xs text-blue-600">Total Expenses</p>
+      </div>
+      
+      <div class="bg-green-50 p-3 rounded-lg">
+        <div class="flex items-center justify-between mb-1">
+          <span class="material-icons-outlined text-green-600">people</span>
+          <span class="text-xs text-green-600" id="active-members-trend">+0%</span>
+        </div>
+        <p class="text-lg font-semibold text-green-700" id="active-members">0</p>
+        <p class="text-xs text-green-600">Active Members</p>
+      </div>
+      
+      <div class="bg-purple-50 p-3 rounded-lg">
+        <div class="flex items-center justify-between mb-1">
+          <span class="material-icons-outlined text-purple-600">category</span>
+          <span class="text-xs text-purple-600" id="categories-used-trend">+0%</span>
+        </div>
+        <p class="text-lg font-semibold text-purple-700" id="categories-used">0</p>
+        <p class="text-xs text-purple-600">Categories Used</p>
+      </div>
+      
+      <div class="bg-orange-50 p-3 rounded-lg">
+        <div class="flex items-center justify-between mb-1">
+          <span class="material-icons-outlined text-orange-600">swap_horiz</span>
+          <span class="text-xs text-orange-600" id="settlements-trend">+0%</span>
+        </div>
+        <p class="text-lg font-semibold text-orange-700" id="settlements-count">0</p>
+        <p class="text-xs text-orange-600">Settlements</p>
+      </div>
+    </div>
+    
+    <!-- Charts Section -->
+    <div class="space-y-4">
+      <!-- Expense Trends Chart -->
+      <div class="glass-card">
+        <h3 class="font-semibold text-gray-800 mb-3">Expense Trends</h3>
+        <div class="bg-white p-3 rounded-lg">
+          <canvas id="expense-trends-chart" width="400" height="200"></canvas>
+        </div>
+      </div>
+      
+      <!-- Category Distribution Chart -->
+      <div class="glass-card">
+        <h3 class="font-semibold text-gray-800 mb-3">Category Distribution</h3>
+        <div class="bg-white p-3 rounded-lg">
+          <canvas id="category-distribution-chart" width="400" height="200"></canvas>
+        </div>
+      </div>
+      
+      <!-- Member Activity Chart -->
+      <div class="glass-card">
+        <h3 class="font-semibold text-gray-800 mb-3">Member Activity</h3>
+        <div class="bg-white p-3 rounded-lg">
+          <canvas id="member-activity-chart" width="400" height="200"></canvas>
+        </div>
+      </div>
+      
+      <!-- Settlement Status Chart -->
+      <div class="glass-card">
+        <h3 class="font-semibold text-gray-800 mb-3">Settlement Status</h3>
+        <div class="bg-white p-3 rounded-lg">
+          <canvas id="settlement-status-chart" width="400" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Detailed Stats Tables -->
+    <div class="space-y-4 mt-4">
+      <!-- Top Spenders Table -->
+      <div class="glass-card">
+        <h3 class="font-semibold text-gray-800 mb-3">Top Spenders</h3>
+        <div id="top-spenders-table" class="space-y-2">
+          <!-- Top spenders will be loaded here -->
+        </div>
+      </div>
+      
+      <!-- Category Performance Table -->
+      <div class="glass-card">
+        <h3 class="font-semibold text-gray-800 mb-3">Category Performance</h3>
+        <div id="category-performance-table" class="space-y-2">
+          <!-- Category performance will be loaded here -->
+        </div>
+      </div>
+      
+      <!-- Member Activity Table -->
+      <div class="glass-card">
+        <h3 class="font-semibold text-gray-800 mb-3">Member Activity Summary</h3>
+        <div id="member-activity-table" class="space-y-2">
+          <!-- Member activity will be loaded here -->
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Loading State -->
+  <div id="loading-state" class="hidden">
+    <div class="flex justify-center py-8">
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+    </div>
+  </div>
+</div>
+
+{% include 'partials/bottom_nav.html' %}
+
+<script>
+let currentPeriod = 'all';  // Default to 'all' to show all-time stats
+let charts = {};
+let statsData = {};
+
+document.addEventListener('DOMContentLoaded', async function() {
+  if (typeof api === 'undefined') {
+    setTimeout(() => {
+      if (typeof api !== 'undefined') {
+        initializeAdminStats();
+      }
+    }, 500);
+    return;
+  }
+  
+  initializeAdminStats();
+});
+
+async function initializeAdminStats() {
+  await checkAdminAccess();
+  setupEventListeners();
+  
+  // Set initial period button style
+  document.querySelectorAll('.period-btn').forEach(btn => {
+    if (btn.dataset.period === currentPeriod) {
+      btn.classList.remove('bg-gray-200', 'text-gray-700');
+      btn.classList.add('bg-indigo-600', 'text-white');
+    } else {
+      btn.classList.remove('bg-indigo-600', 'text-white');
+      btn.classList.add('bg-gray-200', 'text-gray-700');
+    }
+  });
+  
+  setDefaultDateRange();
+  await loadStatistics();
+}
+
+async function checkAdminAccess() {
+  try {
+    const response = await api.get('/members/me/');
+    const isAdmin = response.data.is_admin;
+    
+    if (!isAdmin) {
+      document.getElementById('admin-check').classList.remove('hidden');
+      document.getElementById('admin-content').classList.add('hidden');
+      return false;
+    }
+    
+    document.getElementById('admin-check').classList.add('hidden');
+    document.getElementById('admin-content').classList.remove('hidden');
+    return true;
+  } catch (error) {
+    console.error('Error checking admin access:', error);
+    document.getElementById('admin-check').classList.remove('hidden');
+    document.getElementById('admin-content').classList.add('hidden');
+    return false;
+  }
+}
+
+function setupEventListeners() {
+  // Period selector buttons
+  document.querySelectorAll('.period-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      switchPeriod(this.dataset.period);
+    });
+  });
+  
+  // Date range inputs
+  document.getElementById('date-from').addEventListener('change', loadStatistics);
+  document.getElementById('date-to').addEventListener('change', loadStatistics);
+}
+
+function setDefaultDateRange() {
+  const today = new Date();
+  let fromDate;
+  
+  switch (currentPeriod) {
+    case 'all':
+      // For 'all', clear date inputs to show all-time stats
+      document.getElementById('date-from').value = '';
+      document.getElementById('date-to').value = '';
+      return;
+    case 'week':
+      fromDate = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+      break;
+    case 'month':
+      fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
+      break;
+    case 'quarter':
+      const quarter = Math.floor(today.getMonth() / 3);
+      fromDate = new Date(today.getFullYear(), quarter * 3, 1);
+      break;
+    case 'year':
+      fromDate = new Date(today.getFullYear(), 0, 1);
+      break;
+    default:
+      fromDate = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+  }
+  
+  document.getElementById('date-from').value = fromDate.toISOString().split('T')[0];
+  document.getElementById('date-to').value = today.toISOString().split('T')[0];
+}
+
+function switchPeriod(period) {
+  currentPeriod = period;
+  
+  // Update button styles
+  document.querySelectorAll('.period-btn').forEach(btn => {
+    if (btn.dataset.period === period) {
+      btn.classList.remove('bg-gray-200', 'text-gray-700');
+      btn.classList.add('bg-indigo-600', 'text-white');
+    } else {
+      btn.classList.remove('bg-indigo-600', 'text-white');
+      btn.classList.add('bg-gray-200', 'text-gray-700');
+    }
+  });
+  
+  setDefaultDateRange();
+  loadStatistics();
+}
+
+
+async function loadStatistics() {
+  showLoadingState();
+  
+  const dateFrom = document.getElementById('date-from').value;
+  const dateTo = document.getElementById('date-to').value;
+  
+  // Build params - only include dates if they're set and period is not 'all'
+  const params = {
+    period: currentPeriod
+  };
+  
+  if (currentPeriod !== 'all' && dateFrom && dateTo) {
+    params.date_from = dateFrom;
+    params.date_to = dateTo;
+  }
+  
+  try {
+    const response = await api.get('/dashboard/admin/stats/', { params });
+    
+    statsData = response.data;
+    
+    // Check if we have data
+    if (statsData.total_expenses_count === 0 && currentPeriod !== 'all') {
+      // Show a message that there's no data in this range
+      console.log('No data in selected date range');
+    }
+    
+    renderStatistics();
+  } catch (error) {
+    console.error('Error loading statistics:', error);
+    api.showToast('Error loading statistics', 'error');
+  } finally {
+    hideLoadingState();
+  }
+}
+
+function renderStatistics() {
+  // Update overview cards
+  updateOverviewCards();
+  
+  // Render charts
+  renderExpenseTrendsChart();
+  renderCategoryDistributionChart();
+  renderMemberActivityChart();
+  renderSettlementStatusChart();
+  
+  // Render tables
+  renderTopSpendersTable();
+  renderCategoryPerformanceTable();
+  renderMemberActivityTable();
+}
+
+function updateOverviewCards() {
+  // Update total expenses (amount)
+  const totalExpenses = parseFloat(statsData.total_expenses || 0);
+  document.getElementById('total-expenses').textContent = `₹${totalExpenses.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+  document.getElementById('total-expenses-trend').textContent = `${statsData.expenses_trend || '+0%'}`;
+  
+  // Update active members
+  document.getElementById('active-members').textContent = statsData.active_members || statsData.total_members || 0;
+  document.getElementById('active-members-trend').textContent = `${statsData.members_trend || '+0%'}`;
+  
+  // Update categories used
+  document.getElementById('categories-used').textContent = statsData.categories_used || 0;
+  document.getElementById('categories-used-trend').textContent = `${statsData.categories_trend || '+0%'}`;
+  
+  // Update settlements
+  document.getElementById('settlements-count').textContent = statsData.settlements_count || 0;
+  document.getElementById('settlements-trend').textContent = `${statsData.settlements_trend || '+0%'}`;
+}
+
+function renderExpenseTrendsChart() {
+  const ctx = document.getElementById('expense-trends-chart').getContext('2d');
+  
+  if (charts.expenseTrends) {
+    charts.expenseTrends.destroy();
+  }
+  
+  charts.expenseTrends = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: statsData.expense_trends?.labels || [],
+      datasets: [{
+        label: 'Daily Expenses',
+        data: statsData.expense_trends?.data || [],
+        borderColor: 'rgb(59, 130, 246)',
+        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+        tension: 0.4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: function(value) {
+              return '₹' + value;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderCategoryDistributionChart() {
+  const ctx = document.getElementById('category-distribution-chart').getContext('2d');
+  
+  if (charts.categoryDistribution) {
+    charts.categoryDistribution.destroy();
+  }
+  
+  charts.categoryDistribution = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: statsData.category_distribution?.labels || [],
+      datasets: [{
+        data: statsData.category_distribution?.data || [],
+        backgroundColor: [
+          '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
+          '#EC4899', '#14B8A6', '#F97316', '#6366F1', '#84CC16'
+        ]
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom'
+        }
+      }
+    }
+  });
+}
+
+function renderMemberActivityChart() {
+  const ctx = document.getElementById('member-activity-chart').getContext('2d');
+  
+  if (charts.memberActivity) {
+    charts.memberActivity.destroy();
+  }
+  
+  charts.memberActivity = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: statsData.member_activity?.labels || [],
+      datasets: [{
+        label: 'Expenses Count',
+        data: statsData.member_activity?.expense_count || [],
+        backgroundColor: 'rgba(99, 102, 241, 0.8)'
+      }, {
+        label: 'Total Amount',
+        data: statsData.member_activity?.total_amount || [],
+        backgroundColor: 'rgba(34, 197, 94, 0.8)'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: function(value) {
+              return '₹' + value;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderSettlementStatusChart() {
+  const ctx = document.getElementById('settlement-status-chart').getContext('2d');
+  
+  if (charts.settlementStatus) {
+    charts.settlementStatus.destroy();
+  }
+  
+  charts.settlementStatus = new Chart(ctx, {
+    type: 'pie',
+    data: {
+      labels: ['Completed', 'Pending', 'Rejected'],
+      datasets: [{
+        data: [
+          statsData.settlement_status?.completed || 0,
+          statsData.settlement_status?.pending || 0,
+          statsData.settlement_status?.rejected || 0
+        ],
+        backgroundColor: ['#10B981', '#F59E0B', '#EF4444']
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom'
+        }
+      }
+    }
+  });
+}
+
+function renderTopSpendersTable() {
+  const container = document.getElementById('top-spenders-table');
+  const topSpenders = statsData.top_spenders || [];
+  
+  if (topSpenders.length === 0) {
+    container.innerHTML = '<p class="text-gray-500 text-sm text-center py-4">No data available</p>';
+    return;
+  }
+  
+  container.innerHTML = topSpenders.slice(0, 5).map((spender, index) => `
+    <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+      <div class="flex items-center">
+        <span class="text-sm font-semibold mr-3">${index + 1}</span>
+        <div>
+          <p class="text-sm font-medium">${spender.name}</p>
+          <p class="text-xs text-gray-500">${spender.transaction_count} transactions</p>
+        </div>
+      </div>
+      <div class="text-right">
+        <p class="text-sm font-semibold">₹${spender.total}</p>
+        <p class="text-xs text-gray-500">Avg: ₹${spender.average}</p>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderCategoryPerformanceTable() {
+  const container = document.getElementById('category-performance-table');
+  const categories = statsData.category_performance || [];
+  
+  if (categories.length === 0) {
+    container.innerHTML = '<p class="text-gray-500 text-sm text-center py-4">No data available</p>';
+    return;
+  }
+  
+  container.innerHTML = categories.map(category => `
+    <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+      <div>
+        <p class="text-sm font-medium">${category.name}</p>
+        <p class="text-xs text-gray-500">${category.transaction_count} transactions</p>
+      </div>
+      <div class="text-right">
+        <p class="text-sm font-semibold">₹${category.total}</p>
+        <p class="text-xs text-gray-500">${category.percentage}% of total</p>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderMemberActivityTable() {
+  const container = document.getElementById('member-activity-table');
+  const members = statsData.member_activity_summary || [];
+  
+  if (members.length === 0) {
+    container.innerHTML = '<p class="text-gray-500 text-sm text-center py-4">No data available</p>';
+    return;
+  }
+  
+  container.innerHTML = members.map(member => `
+    <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+      <div>
+        <p class="text-sm font-medium">${member.name}</p>
+        <p class="text-xs text-gray-500">Active: ${member.days_active} days</p>
+      </div>
+      <div class="text-right">
+        <p class="text-sm font-semibold">₹${member.total_spent}</p>
+        <p class="text-xs text-gray-500">${member.expense_count} expenses</p>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showLoadingState() {
+  document.getElementById('loading-state').classList.remove('hidden');
+  document.getElementById('admin-content').style.opacity = '0.5';
+}
+
+function hideLoadingState() {
+  document.getElementById('loading-state').classList.add('hidden');
+  document.getElementById('admin-content').style.opacity = '1';
+}
+</script>
+
+<!-- Include Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}

@@ -1,0 +1,767 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Edit Expense - ClubTrack{% endblock %}
+
+{% block content %}
+{% include 'partials/header.html' with back_url="/expenses/" %}
+
+<div class="max-w-md mx-auto px-4 py-6 pb-24">
+  <div class="glass-card">
+    <h2 class="text-xl font-semibold text-purple-600 mb-4">Edit Expense</h2>
+    <form id="expense-form">
+      <input type="hidden" id="expense-id">
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Title</label>
+        <input type="text" id="title" name="title" required class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Total Amount</label>
+        <input type="number" id="total_amount" name="total_amount" step="0.01" min="0.01" required
+          class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+        <p class="text-xs text-gray-500 mt-1">Enter the total expense amount</p>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Paid By</label>
+        <div id="payers-container" class="space-y-2 mb-2">
+          <!-- Payers will be added here -->
+        </div>
+        <div class="flex gap-2">
+          <select id="payer-select" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg">
+            <!-- Loaded dynamically -->
+          </select>
+          <button type="button" id="add-payer-btn"
+            class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700">
+            +
+          </button>
+        </div>
+      </div>
+
+
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Category</label>
+        <select id="category" name="category" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+          <!-- Loaded dynamically -->
+        </select>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Date</label>
+        <input type="date" id="date" name="date" required class="w-full px-4 py-2 border border-gray-300 rounded-lg"
+          value="{% now 'Y-m-d' %}">
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Split Type</label>
+        <div class="flex gap-2 bg-gray-100 p-1 rounded-lg">
+          <button type="button" class="split-type-btn flex-1 py-2 px-4 rounded-lg bg-gray-200 text-gray-700"
+            data-type="equal">
+            Equal
+          </button>
+          <button type="button" class="split-type-btn flex-1 py-2 px-4 rounded-lg bg-gray-200 text-gray-700"
+            data-type="percentage">
+            Percentage
+          </button>
+          <button type="button" class="split-type-btn flex-1 py-2 px-4 rounded-lg bg-gray-200 text-gray-700"
+            data-type="custom">
+            Custom
+          </button>
+        </div>
+        <input type="hidden" id="split_type" name="split_type" value="equal">
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Split Among Members</label>
+        <div id="members-list" class="space-y-2">
+          <!-- Loaded dynamically -->
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Notes (optional)</label>
+        <textarea id="notes" name="notes" rows="3"
+          class="w-full px-4 py-2 border border-gray-300 rounded-lg"></textarea>
+      </div>
+
+      <button type="submit" class="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold">
+        Update Expense
+      </button>
+    </form>
+  </div>
+</div>
+
+<script src="{% static 'js/expense_form.js' %}"></script>
+<script>
+  let allMembers = [];
+  let currentUser = null;
+  let payers = [];
+
+  document.addEventListener('DOMContentLoaded', async function () {
+    // Wait for api with better retry mechanism
+    let attempts = 0;
+    const maxAttempts = 10;
+
+    function waitForApi() {
+      attempts++;
+      if (typeof api !== 'undefined') {
+        console.log('API loaded, initializing edit form...');
+        initializeForm();
+      } else if (attempts < maxAttempts) {
+        console.log(`API not loaded yet, attempt ${attempts}/${maxAttempts}, waiting...`);
+        setTimeout(waitForApi, 200);
+      } else {
+        console.error('API failed to load after maximum attempts');
+        // Fallback: try to load data directly with axios
+        initializeFormWithAxios();
+      }
+    }
+
+    waitForApi();
+  });
+
+  async function initializeForm() {
+    console.log('Initializing expense form...');
+
+    // Get expense ID from URL
+    const pathParts = window.location.pathname.split('/');
+    const expenseId = pathParts[pathParts.length - 2]; // /expenses/edit/123/
+
+    // Load current user
+    try {
+      console.log('Loading current user...');
+      const userResponse = await api.get('/members/me/');
+      currentUser = userResponse.data;
+      console.log('Current user loaded:', currentUser);
+
+      // Load expense data
+      if (expenseId && expenseId !== 'edit') {
+        document.getElementById('expense-id').value = expenseId;
+        await loadExpenseData(expenseId);
+      } else {
+        // Add current user as initial payer with full amount
+        const totalAmountInput = document.getElementById('total_amount');
+        payers = [{
+          user: currentUser.id,
+          user_name: currentUser.name || currentUser.email,
+          amount: parseFloat(totalAmountInput.value) || 0
+        }];
+        renderPayers();
+
+        // Update payer amount when total amount changes
+        totalAmountInput.addEventListener('input', function () {
+          if (payers.length === 1) {
+            payers[0].amount = parseFloat(this.value) || 0;
+            renderPayers();
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Error loading user:', error);
+      console.error('Error response:', error.response?.data);
+      api.showToast('Error loading user profile', 'error');
+    }
+
+    // Load categories
+    try {
+      console.log('Loading categories...');
+      const catResponse = await api.get('/expenses/categories/');
+      const categories = catResponse.data.results || catResponse.data;
+      console.log('Categories loaded:', categories);
+
+      const categorySelect = document.getElementById('category');
+      if (!categorySelect) {
+        console.error('Category select element not found!');
+        return;
+      }
+
+      categorySelect.innerHTML = '<option value="">Select Category</option>';
+      if (categories && categories.length > 0) {
+        categories.forEach(cat => {
+          const option = document.createElement('option');
+          option.value = cat.id;
+          option.textContent = `${cat.icon || '💰'} ${cat.name}`;
+          categorySelect.appendChild(option);
+        });
+        console.log(`Populated ${categories.length} categories`);
+      } else {
+        console.warn('No categories found');
+        api.showToast('No categories available. Please add categories first.', 'warning');
+      }
+    } catch (error) {
+      console.error('Error loading categories:', error);
+      console.error('Error response:', error.response?.data);
+      api.showToast('Error loading categories: ' + (error.response?.data?.detail || error.message), 'error');
+    }
+
+    // Load members
+    try {
+      console.log('Loading members...');
+      const membersResponse = await api.get('/members/');
+      allMembers = membersResponse.data.results || membersResponse.data;
+      console.log('Members loaded:', allMembers);
+
+      if (!allMembers || allMembers.length === 0) {
+        console.warn('No members found');
+        api.showToast('No members found. Please add members first.', 'error');
+        return;
+      }
+
+      // Populate payer dropdown
+      const payerSelect = document.getElementById('payer-select');
+      if (!payerSelect) {
+        console.error('Payer select element not found!');
+        return;
+      }
+
+      payerSelect.innerHTML = '<option value="">Select Member</option>';
+      allMembers.forEach(member => {
+        const option = document.createElement('option');
+        option.value = member.id;
+        option.textContent = member.name || member.email;
+        payerSelect.appendChild(option);
+      });
+      console.log(`Populated ${allMembers.length} members in payer dropdown`);
+
+      // Populate members list for split
+      const membersList = document.getElementById('members-list');
+      if (!membersList) {
+        console.error('Members list element not found!');
+        return;
+      }
+
+      membersList.innerHTML = ''; // Clear any existing content
+      allMembers.forEach(member => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center gap-2 mb-2';
+        div.innerHTML = `
+        <input type="checkbox" class="member-checkbox" value="${member.id}" checked>
+        <label class="text-sm flex-1">${member.name || member.email}</label>
+        <input type="number" class="member-share ml-auto w-24 px-2 py-1 border border-gray-300 rounded hidden" 
+               step="0.01" min="0" placeholder="Amount">
+        <input type="number" class="member-percentage ml-auto w-20 px-2 py-1 border border-gray-300 rounded hidden" 
+               step="0.01" min="0" max="100" placeholder="%">
+      `;
+        membersList.appendChild(div);
+      });
+      console.log(`Populated ${allMembers.length} members in split list`);
+    } catch (error) {
+      console.error('Error loading members:', error);
+      console.error('Error response:', error.response?.data);
+      api.showToast('Error loading members: ' + (error.response?.data?.detail || error.message), 'error');
+    }
+
+    // Add payer button
+    document.getElementById('add-payer-btn').addEventListener('click', function () {
+      const payerSelect = document.getElementById('payer-select');
+      const selectedUserId = parseInt(payerSelect.value);
+
+      if (!selectedUserId) {
+        api.showToast('Please select a member', 'error');
+        return;
+      }
+
+      const selectedMember = allMembers.find(m => m.id === selectedUserId);
+
+      if (!selectedMember) {
+        api.showToast('Member not found', 'error');
+        return;
+      }
+
+      // Check if already added
+      if (payers.find(p => p.user === selectedUserId)) {
+        api.showToast('This user is already added as a payer', 'error');
+        return;
+      }
+
+      payers.push({
+        user: selectedUserId,
+        user_name: selectedMember.name || selectedMember.email,
+        amount: 0
+      });
+
+      renderPayers();
+    });
+
+    // Setup split type buttons - wait for members to be loaded
+    // This will be called after members are populated
+    // setupSplitTypeButtons() will be called after members list is populated
+
+    // Form submit
+    document.getElementById('expense-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+
+      // Get total amount from input field
+      const totalAmount = parseFloat(document.getElementById('total_amount').value);
+      if (!totalAmount || totalAmount <= 0) {
+        api.showToast('Please enter a valid total amount', 'error');
+        return;
+      }
+
+      // Validate payers
+      const validPayers = payers.filter(p => p.amount > 0);
+      if (validPayers.length === 0) {
+        api.showToast('Please add at least one payer with amount', 'error');
+        return;
+      }
+
+      // Validate that sum of payer amounts equals total amount
+      const payerTotal = payers.reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
+      if (Math.abs(payerTotal - totalAmount) > 0.01) {
+        api.showToast(`Sum of paid amounts (₹${payerTotal.toFixed(2)}) must equal total amount (₹${totalAmount.toFixed(2)})`, 'error');
+        return;
+      }
+
+      const selectedMembers = Array.from(document.querySelectorAll('.member-checkbox:checked'))
+        .map(cb => parseInt(cb.value));
+
+      if (selectedMembers.length === 0) {
+        api.showToast('Please select at least one member', 'error');
+        return;
+      }
+
+      const splitType = document.getElementById('split_type').value;
+
+      const shares = selectedMembers.map(memberId => {
+        const share = { member: memberId };
+
+        if (splitType === 'equal') {
+          share.share_amount = parseFloat((totalAmount / selectedMembers.length).toFixed(2));
+        } else if (splitType === 'percentage') {
+          const checkbox = document.querySelector(`.member-checkbox[value="${memberId}"]`);
+          const percentage = parseFloat(checkbox.closest('div').querySelector('.member-percentage').value);
+          share.percentage = percentage;
+          share.share_amount = parseFloat(((totalAmount * percentage) / 100).toFixed(2));
+        } else {
+          const checkbox = document.querySelector(`.member-checkbox[value="${memberId}"]`);
+          share.share_amount = parseFloat(parseFloat(checkbox.closest('div').querySelector('.member-share').value).toFixed(2));
+        }
+
+        return share;
+      });
+
+      const categoryValue = document.getElementById('category').value;
+      if (!categoryValue) {
+        api.showToast('Please select a category', 'error');
+        return;
+      }
+
+      const data = {
+        title: document.getElementById('title').value,
+        total_amount: totalAmount,
+        paid_by: validPayers[0].user, // Keep for backward compatibility
+        category: categoryValue,
+        date: document.getElementById('date').value,
+        split_type: splitType,
+        notes: document.getElementById('notes').value,
+        payers: validPayers.map(p => ({ user: p.user, amount: parseFloat(p.amount) })),
+        shares: shares
+      };
+
+      const expenseId = document.getElementById('expense-id').value;
+
+      try {
+        if (expenseId) {
+          await api.put(`/expenses/expenses/${expenseId}/`, data);
+          api.showToast('Expense updated successfully!', 'success');
+        } else {
+          await api.post('/expenses/expenses/', data);
+          api.showToast('Expense added successfully!', 'success');
+        }
+
+        setTimeout(() => {
+          window.location.href = '/expenses/';
+        }, 1500);
+      } catch (error) {
+        console.error('Error saving expense:', error);
+        api.showToast(error.response?.data?.detail || error.response?.data?.payers?.[0] || 'Failed to save expense', 'error');
+      }
+    });
+  };
+
+  function renderPayers() {
+    const container = document.getElementById('payers-container');
+    container.innerHTML = '';
+
+    payers.forEach((payer, index) => {
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-2 p-2 bg-gray-50 rounded-lg';
+      div.innerHTML = `
+      <div class="flex-1">
+        <p class="text-sm font-medium">${payer.user_name}</p>
+      </div>
+      <input type="number" 
+             class="payer-amount w-24 px-2 py-1 border border-gray-300 rounded" 
+             step="0.01" min="0" 
+             placeholder="Amount"
+             value="${payer.amount || ''}"
+             data-payer-index="${index}">
+      <button type="button" 
+              class="remove-payer px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600"
+              data-payer-index="${index}">
+        ×
+      </button>
+    `;
+      container.appendChild(div);
+    });
+
+    // Add event listeners
+    document.querySelectorAll('.payer-amount').forEach(input => {
+      input.addEventListener('input', function () {
+        const index = parseInt(this.dataset.payerIndex);
+        payers[index].amount = parseFloat(this.value) || 0;
+        updateTotalAmount();
+      });
+    });
+
+    document.querySelectorAll('.remove-payer').forEach(btn => {
+      btn.addEventListener('click', function () {
+        const index = parseInt(this.dataset.payerIndex);
+        if (payers.length > 1) {
+          payers.splice(index, 1);
+          renderPayers();
+          updateTotalAmount();
+        } else {
+          api.showToast('At least one payer is required', 'error');
+        }
+      });
+    });
+  }
+
+  function setupSplitTypeButtons() {
+    const splitTypeButtons = document.querySelectorAll('.split-type-btn');
+    if (splitTypeButtons.length === 0) {
+      console.warn('Split type buttons not found');
+      return;
+    }
+
+    console.log('Found', splitTypeButtons.length, 'split type buttons');
+
+    splitTypeButtons.forEach(btn => {
+      btn.addEventListener('click', function () {
+        console.log('Split type button clicked:', this.dataset.type);
+
+        // Remove active state from all buttons
+        document.querySelectorAll('.split-type-btn').forEach(b => {
+          b.classList.remove('bg-purple-600', 'text-white');
+          b.classList.add('bg-gray-200', 'text-gray-700');
+        });
+
+        // Add active state to clicked button
+        this.classList.remove('bg-gray-200', 'text-gray-700');
+        this.classList.add('bg-purple-600', 'text-white');
+
+        // Update hidden input
+        const splitTypeInput = document.getElementById('split_type');
+        if (splitTypeInput) {
+          splitTypeInput.value = this.dataset.type;
+          console.log('Updated split_type to:', this.dataset.type);
+        }
+
+        // Show/hide share inputs
+        const shareInputs = document.querySelectorAll('.member-share');
+        const percentageInputs = document.querySelectorAll('.member-percentage');
+
+        console.log('Found', shareInputs.length, 'share inputs and', percentageInputs.length, 'percentage inputs');
+
+        if (this.dataset.type === 'equal') {
+          shareInputs.forEach(i => i.classList.add('hidden'));
+          percentageInputs.forEach(i => i.classList.add('hidden'));
+        } else if (this.dataset.type === 'percentage') {
+          shareInputs.forEach(i => i.classList.add('hidden'));
+          percentageInputs.forEach(i => i.classList.remove('hidden'));
+        } else if (this.dataset.type === 'custom') {
+          shareInputs.forEach(i => i.classList.remove('hidden'));
+          percentageInputs.forEach(i => i.classList.add('hidden'));
+        }
+
+        console.log('Split type changed to:', this.dataset.type);
+      });
+    });
+
+    // Set default to equal
+    const equalBtn = document.querySelector('.split-type-btn[data-type="equal"]');
+    if (equalBtn) {
+      console.log('Setting default split type to equal');
+      equalBtn.click();
+    } else {
+      console.warn('Equal split type button not found');
+    }
+  }
+
+  function updateTotalAmount() {
+    // Total amount is now entered manually, but we can show a validation message
+    const payerTotal = payers.reduce((sum, p) => sum + parseFloat(p.amount || 0), 0);
+    const totalAmount = parseFloat(document.getElementById('total_amount').value) || 0;
+
+    // Optional: Auto-update total if only one payer and they haven't entered total yet
+    if (payers.length === 1 && totalAmount === 0 && payers[0].amount > 0) {
+      document.getElementById('total_amount').value = payerTotal.toFixed(2);
+    }
+  }
+
+  async function loadExpenseData(expenseId) {
+    try {
+      const response = await api.get(`/expenses/expenses/${expenseId}/`);
+      const expense = response.data;
+
+      // Check if edit is approved (or if expense is already edited)
+      if (expense.edit_status !== 'approved' && expense.edit_status !== 'edited' && !currentUser.is_admin) {
+        api.showToast('Expense edit must be approved by admin first', 'error');
+        setTimeout(() => {
+          window.location.href = '/expenses/';
+        }, 2000);
+        return;
+      }
+
+      // Populate form fields
+      document.getElementById('title').value = expense.title;
+      document.getElementById('total_amount').value = expense.total_amount;
+      document.getElementById('category').value = expense.category;
+      document.getElementById('date').value = expense.date;
+      document.getElementById('split_type').value = expense.split_type;
+      document.getElementById('notes').value = expense.notes || '';
+
+      // Load payers
+      if (expense.payers && expense.payers.length > 0) {
+        payers = expense.payers.map(p => ({
+          user: p.user,
+          user_name: p.user_name || p.user_email,
+          amount: parseFloat(p.amount)
+        }));
+      } else {
+        // If no payers, default to current user
+        payers = [{
+          user: currentUser.id,
+          user_name: currentUser.name || currentUser.email,
+          amount: parseFloat(expense.total_amount)
+        }];
+      }
+      renderPayers();
+
+      // Load shares and check members
+      if (expense.shares && expense.shares.length > 0) {
+        expense.shares.forEach(share => {
+          const checkbox = document.querySelector(`.member-checkbox[value="${share.member}"]`);
+          if (checkbox) {
+            checkbox.checked = true;
+            if (expense.split_type === 'percentage' && share.percentage) {
+              const percentageInput = checkbox.closest('div').querySelector('.member-percentage');
+              if (percentageInput) percentageInput.value = share.percentage;
+            } else if (expense.split_type === 'custom') {
+              const shareInput = checkbox.closest('div').querySelector('.member-share');
+              if (shareInput) shareInput.value = share.share_amount;
+            }
+          }
+        });
+      }
+
+      // Trigger split type button to show/hide inputs
+      const splitTypeBtn = document.querySelector(`.split-type-btn[data-type="${expense.split_type}"]`);
+      if (splitTypeBtn) {
+        splitTypeBtn.click();
+      }
+    } catch (error) {
+      console.error('Error loading expense:', error);
+      api.showToast('Error loading expense data', 'error');
+      setTimeout(() => {
+        window.location.href = '/expenses/';
+      }, 2000);
+    }
+  }
+
+  // Fallback function when API object is not available
+  async function initializeFormWithAxios() {
+    console.log('Initializing edit form with axios fallback...');
+
+    // Check if we have pre-fetched data from FAB
+    const prefetchedUsers = sessionStorage.getItem('expenseUsers');
+    const prefetchedCategories = sessionStorage.getItem('expenseCategories');
+
+    // Get token from localStorage
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+      console.error('No authentication token found');
+      alert('Please log in again');
+      return;
+    }
+
+    const axiosConfig = {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    };
+
+    // Get expense ID from URL
+    const pathParts = window.location.pathname.split('/');
+    const expenseId = pathParts[pathParts.length - 2];
+
+    try {
+      // Load current user
+      const userResponse = await axios.get('/api/v1/members/me/', axiosConfig);
+      currentUser = userResponse.data;
+      console.log('Current user loaded with axios:', currentUser);
+
+      // Load expense data
+      if (expenseId && expenseId !== 'edit') {
+        document.getElementById('expense-id').value = expenseId;
+        await loadExpenseDataWithAxios(expenseId, axiosConfig);
+      } else {
+        // Add current user as initial payer
+        const totalAmountInput = document.getElementById('total_amount');
+        payers = [{
+          user: currentUser.id,
+          user_name: currentUser.name || currentUser.email,
+          amount: parseFloat(totalAmountInput.value) || 0
+        }];
+        renderPayers();
+      }
+    } catch (error) {
+      console.error('Failed to load current user with axios:', error);
+    }
+
+    // Use pre-fetched users if available
+    if (prefetchedUsers) {
+      try {
+        allMembers = JSON.parse(prefetchedUsers);
+        console.log('Using pre-fetched users:', allMembers);
+
+        // Populate payer dropdown
+        const payerSelect = document.getElementById('payer-select');
+        if (payerSelect) {
+          payerSelect.innerHTML = '<option value="">Select Member</option>';
+          allMembers.forEach(member => {
+            const option = document.createElement('option');
+            option.value = member.id;
+            option.textContent = member.name || member.email;
+            payerSelect.appendChild(option);
+          });
+        }
+
+        // Clear sessionStorage after using
+        sessionStorage.removeItem('expenseUsers');
+      } catch (error) {
+        console.error('Failed to parse pre-fetched users:', error);
+      }
+    } else {
+      // Fallback: fetch users from admin endpoint
+      try {
+        console.log('Fetching users from members/');
+        const membersResponse = await axios.get('/members/', axiosConfig);
+        allMembers = membersResponse.data.results || membersResponse.data;
+        console.log('Members loaded with axios from admin endpoint:', allMembers);
+
+        // Populate payer dropdown
+        const payerSelect = document.getElementById('payer-select');
+        if (payerSelect) {
+          payerSelect.innerHTML = '<option value="">Select Member</option>';
+          allMembers.forEach(member => {
+            const option = document.createElement('option');
+            option.value = member.id;
+            option.textContent = member.name || member.email;
+            payerSelect.appendChild(option);
+          });
+        }
+      } catch (error) {
+        console.error('Failed to load members with axios:', error);
+        alert('Failed to load members. Please refresh the page.');
+      }
+    }
+
+    // Setup split type buttons after loading members and categories
+    // Only call it once after both are loaded
+    setTimeout(() => {
+      setupSplitTypeButtons();
+    }, 100);
+
+    // Use pre-fetched categories if available
+    if (prefetchedCategories) {
+      try {
+        const categories = JSON.parse(prefetchedCategories);
+        console.log('Using pre-fetched categories:', categories);
+
+        const categorySelect = document.getElementById('category');
+        if (categorySelect) {
+          categorySelect.innerHTML = '<option value="">Select Category</option>';
+          if (categories && categories.length > 0) {
+            categories.forEach(cat => {
+              const option = document.createElement('option');
+              option.value = cat.id;
+              option.textContent = `${cat.icon || '💰'} ${cat.name}`;
+              categorySelect.appendChild(option);
+            });
+          }
+        }
+
+        // Clear sessionStorage after using
+        sessionStorage.removeItem('expenseCategories');
+      } catch (error) {
+        console.error('Failed to parse pre-fetched categories:', error);
+      }
+    } else {
+      // Fallback: fetch categories from admin endpoint
+      try {
+        console.log('Fetching categories from expenses/categories/');
+        const catResponse = await axios.get('/expenses/categories/', axiosConfig);
+        const categories = catResponse.data.results || catResponse.data;
+        console.log('Categories loaded with axios from admin endpoint:', categories);
+
+        const categorySelect = document.getElementById('category');
+        if (categorySelect) {
+          categorySelect.innerHTML = '<option value="">Select Category</option>';
+          if (categories && categories.length > 0) {
+            categories.forEach(cat => {
+              const option = document.createElement('option');
+              option.value = cat.id;
+              option.textContent = `${cat.icon || '💰'} ${cat.name}`;
+              categorySelect.appendChild(option);
+            });
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load categories with axios:', error);
+        alert('Failed to load categories. Please refresh the page.');
+      }
+    }
+
+    // setupSplitTypeButtons() already called above after loading members
+  }
+
+  async function loadExpenseDataWithAxios(expenseId, axiosConfig) {
+    try {
+      const response = await axios.get(`/api/v1/expenses/${expenseId}/`, axiosConfig);
+      const expense = response.data;
+
+      // Populate form fields
+      document.getElementById('title').value = expense.title || '';
+      document.getElementById('description').value = expense.description || '';
+      document.getElementById('total_amount').value = expense.total_amount || '';
+      document.getElementById('date').value = expense.date || '';
+      document.getElementById('category').value = expense.category || '';
+
+      // Load payers
+      if (expense.payers && expense.payers.length > 0) {
+        payers = expense.payers.map(p => ({
+          user: p.user.id,
+          user_name: p.user.name || p.user.email,
+          amount: p.amount
+        }));
+        renderPayers();
+      } else {
+        // Default to current user
+        payers = [{
+          user: currentUser.id,
+          user_name: currentUser.name || currentUser.email,
+          amount: parseFloat(expense.total_amount) || 0
+        }];
+        renderPayers();
+      }
+    } catch (error) {
+      console.error('Failed to load expense data with axios:', error);
+      alert('Failed to load expense data. Please refresh the page.');
+    }
+  }
+</script>
+{% endblock %}
